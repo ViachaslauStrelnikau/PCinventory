@@ -6,9 +6,9 @@
       <a class="button" routerLink="/computers/new">
         <span class="tree-icon tree-icon-computer" aria-hidden="true"></span>Добавить ПК
       </a>
-      <a class="button" routerLink="/peripherals" [queryParams]="{create: 'standalone'}">
+      <button type="button" (click)="openPeripheral(null)" [disabled]="addingPeripheral()">
         <span class="tree-icon tree-icon-peripheral" aria-hidden="true"></span>Добавить устройство
-      </a>
+      </button>
     }
     <button type="button" class="primary" (click)="download()" [class.is-spinning]="exporting()" [disabled]="!state.filtered().length || exporting()">
       {{ exporting() ? 'Подготовка…' : 'Экспорт в Excel' }}
@@ -84,10 +84,11 @@
       </span>
     </ng-template>
     <ng-template #peripheralLink let-device>
-      <a class="record-link tree-button tree-indent" routerLink="/peripherals" [queryParams]="{device: device.id}">
+      <button type="button" class="record-link tree-button tree-indent" [class.selected]="peripheralCards()[0]?.id === device.id"
+        [attr.aria-pressed]="peripheralCards()[0]?.id === device.id" (click)="openPeripheral(device)">
         <span class="tree-label"><span class="tree-icon tree-icon-peripheral" aria-hidden="true"></span>
           <span class="tree-label-text">{{ device.name }}</span></span>
-      </a>
+      </button>
     </ng-template>
     <div id="registry-location-tree" #treeNodes>
       @for (building of tree(); track building.name) {
@@ -127,7 +128,8 @@
                       </ng-template>
                       @if (desktop()) {
                         <button type="button" class="record-link tree-button tree-indent tree-computer"
-                          [class.selected]="selectedId() === card.deviceId" [attr.aria-pressed]="selectedId() === card.deviceId"
+                          [class.selected]="selectedId() === card.deviceId && !addingPeripheral() && !peripheralCards().length"
+                          [attr.aria-pressed]="selectedId() === card.deviceId && !addingPeripheral() && !peripheralCards().length"
                           (click)="openCard(card.deviceId, place)">
                           <ng-container *ngTemplateOutlet="computerLabel" />
                         </button>
@@ -158,10 +160,22 @@
       }
     </div>
   </aside>
-  @for (id of embeddedCardIds(); track id) {
-    <app-computer-card class="registry-card" [embeddedId]="id" (removed)="selectedId.set(null)" />
-  } @empty {
-    <ng-container *ngTemplateOutlet="registryTable" />
+  @if (addingPeripheral()) {
+    <app-peripheral-card [device]="null" (saved)="savedPeripheral($event)" (closed)="closePeripheral()" />
+  } @else {
+    @for (device of peripheralCards(); track device.id) {
+      <div>
+        @if (peripheralNotice()) { <p class="notice success" role="status">{{ peripheralNotice() }}</p> }
+        <app-peripheral-card [device]="device" (saved)="savedPeripheral($event)" (closed)="closePeripheral()" />
+      </div>
+    } @empty {
+      @for (id of embeddedCardIds(); track id) {
+        <app-computer-card class="registry-card" [embeddedId]="id" (removed)="selectedId.set(null)"
+          (peripheralChanged)="refreshPeripherals()" />
+      } @empty {
+        <ng-container *ngTemplateOutlet="registryTable" />
+      }
+    }
   }
 </div>
 <ng-template #registryTable>

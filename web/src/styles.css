@@ -269,7 +269,9 @@ tbody tr:hover { background: #f8faff; }
 .record-details dt { color: var(--muted); font-size: .88rem; }
 .record-details dd { margin: .15rem 0 0; font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
 .connected-peripherals { padding: 0; margin: .65rem 0 0; list-style: none; }
-.connected-peripherals li { display: flex; gap: .65rem; flex-wrap: wrap; padding-block: .35rem; }
+.connected-peripherals li { display: flex; gap: .65rem; align-items: baseline; flex-wrap: wrap; padding-block: .35rem; }
+.peripheral-list-button { border: 0; padding: 0; white-space: normal; text-align: start; }
+.peripheral-list-button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
 .peripheral-editor { margin-bottom: 1rem; }
 .peripheral-search > input { width: min(100%, 32rem); }
 .tree-icon-peripheral { background: #e0f2f0; color: #166459; }

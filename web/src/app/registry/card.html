@@ -51,7 +51,7 @@
     <app-record-details [entry]="values" />
   </section>
   @if (card(); as record) {
-    <app-connected-peripherals [computerId]="record.deviceId" />
+    <app-connected-peripherals [computerId]="record.deviceId" (changed)="peripheralChanged.emit()" />
     <details class="panel section technical-meta">
       <summary>Сведения о записи</summary>
       <dl class="record-details">

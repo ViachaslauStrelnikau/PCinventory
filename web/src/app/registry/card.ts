@@ -17,6 +17,7 @@ export class Card implements OnInit {
   private loadRequest = 0;
   readonly embeddedId = input<string>();
   readonly removed = output<void>();
+  readonly peripheralChanged = output<void>();
   readonly card = signal<ComputerDocument | null>(null);
   readonly draft = signal<Entry | null>(null);
   readonly entry = computed(() => this.card() ? editorEntry(this.card()!) : null);

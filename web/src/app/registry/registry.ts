@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { InventoryData, messageFor } from '../core/inventory-data';
 import type { Peripheral } from '../core/contracts/peripheral';
+import { PeripheralCard } from '../peripherals/peripheral-card';
 import { RegistryState, collator, columns, computerModelText, deviceTypeText, filters, missing, setLocationTreeOpen,
   type Place } from './registry-state';
 import { Card } from './card';
 import { exportCards } from './xlsx-export';
 
-@Component({ selector: 'app-registry', imports: [FormsModule, NgTemplateOutlet, RouterLink, Card], templateUrl: './registry.html' })
+@Component({ selector: 'app-registry', imports: [FormsModule, NgTemplateOutlet, RouterLink, Card, PeripheralCard], templateUrl: './registry.html' })
 export class Registry {
   readonly data = inject(InventoryData);
   readonly state = inject(RegistryState);
@@ -20,6 +21,10 @@ export class Registry {
   readonly selectedId = signal<string | null>(null);
   readonly embeddedCard = viewChild(Card);
   private readonly peripherals = signal<Peripheral[]>([]);
+  private peripheralRequest = 0;
+  readonly peripheralCards = signal<Peripheral[]>([]);
+  readonly addingPeripheral = signal(false);
+  readonly peripheralNotice = signal('');
   readonly peripheralsLoading = signal(false);
   readonly peripheralsError = signal('');
   readonly tree = computed(() => this.state.treeFor(this.peripherals()));
@@ -70,16 +75,36 @@ export class Registry {
   }
 
   selectPlace(place: Place | null): void {
+    this.closePeripheral();
     this.selectedId.set(null);
     this.state.setPlace(place);
   }
 
   openCard(id: string, place: Place): void {
+    this.closePeripheral();
     if (this.selectedId() === id) this.selectedId.set(null);
     else {
       this.state.setPlace(place);
       this.selectedId.set(id);
     }
+  }
+
+  openPeripheral(device: Peripheral | null): void {
+    this.peripheralNotice.set('');
+    this.addingPeripheral.set(!device);
+    this.peripheralCards.set(device ? [device] : []);
+  }
+
+  closePeripheral(): void {
+    this.addingPeripheral.set(false);
+    this.peripheralCards.set([]);
+    this.peripheralNotice.set('');
+  }
+
+  savedPeripheral(device: Peripheral): void {
+    this.openPeripheral(device);
+    this.peripheralNotice.set('Карточка устройства сохранена.');
+    void this.refreshPeripherals();
   }
 
   refresh(): void {
@@ -89,16 +114,20 @@ export class Registry {
     if (card && !card.draft() && !card.busy()) void card.load();
   }
 
-  private async refreshPeripherals(): Promise<void> {
+  async refreshPeripherals(): Promise<void> {
+    const request = ++this.peripheralRequest;
     this.peripheralsLoading.set(true);
     this.peripheralsError.set('');
     try {
-      this.peripherals.set(await this.data.loadPeripherals());
+      const items = await this.data.loadPeripherals();
+      if (request === this.peripheralRequest) this.peripherals.set(items);
     } catch (error) {
-      this.peripherals.set([]);
-      this.peripheralsError.set(messageFor(error));
+      if (request === this.peripheralRequest) {
+        this.peripherals.set([]);
+        this.peripheralsError.set(messageFor(error));
+      }
     } finally {
-      this.peripheralsLoading.set(false);
+      if (request === this.peripheralRequest) this.peripheralsLoading.set(false);
     }
   }
 
