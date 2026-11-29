@@ -3,8 +3,12 @@
   <div class="actions">
     <button type="button" (click)="refresh()" [disabled]="data.cardsLoading() || peripheralsLoading() || embeddedCard()?.loading()">Обновить</button>
     @if (data.admin()) {
-      <a class="button" routerLink="/computers/new">Добавить ПК</a>
-      <a class="button" routerLink="/peripherals" [queryParams]="{create: 'standalone'}">Добавить устройство</a>
+      <a class="button" routerLink="/computers/new">
+        <span class="tree-icon tree-icon-computer" aria-hidden="true"></span>Добавить ПК
+      </a>
+      <a class="button" routerLink="/peripherals" [queryParams]="{create: 'standalone'}">
+        <span class="tree-icon tree-icon-peripheral" aria-hidden="true"></span>Добавить устройство
+      </a>
     }
     <button type="button" class="primary" (click)="download()" [class.is-spinning]="exporting()" [disabled]="!state.filtered().length || exporting()">
       {{ exporting() ? 'Подготовка…' : 'Экспорт в Excel' }}
