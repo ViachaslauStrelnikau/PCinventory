@@ -39,6 +39,7 @@ async function firestore(project, operation, payload) {
 const text = stringValue => ({ stringValue });
 const int = integerValue => ({ integerValue });
 const boolean = booleanValue => ({ booleanValue });
+const map = fields => ({ mapValue: { fields } });
 const date = { timestampValue: '2026-11-26T06:27:00.123456Z' };
 
 async function seed(project, documents) {
@@ -58,11 +59,17 @@ test('backs up linked inventory data and restores only missing records in anothe
     building: text('Тестовый корпус'), floor: text('02'), room: text('007') };
   const room = { building: card.building, floor: card.floor, room: card.room };
   const report = { status: text('ACCEPTED'), deviceId: text('test-pc'), submittedAt: date,
-    hardware: { mapValue: { fields: { ram: int('9007199254740993') } } } };
+    hardware: map({ ram: int('9007199254740993') }),
+    peripheralScan: map({ status: text('COMPLETE'), devices: { arrayValue: {} } }) };
+  const connected = { name: text('Test printer'), inventoryNumber: text('00042'),
+    placement: map({ kind: text('CONNECTED'), computerId: text('test-pc') }),
+    observation: map({ status: text('NOT_DETECTED'), localId: text('pnp:test-printer'), reportId: text('test-report') }) };
+  const standalone = { name: text('Test switch'), placement: map({ kind: text('STANDALONE'),
+    location: map({ ...room, room: text('') }), networkMode: text('DHCP'), ipv4: text('192.0.2.20'), hostname: text('test-switch') }) };
   try {
     await seed(source, [
       ['computers/test-pc', card], ['inventoryReports/test-report', report],
-      ['peripherals/test-peripheral', { name: text('Test printer') }],
+      ['peripherals/test-peripheral', connected], ['peripherals/test-switch', standalone],
       ['locationRenames/former-room', { ...room, room: text('006') }],
       ['settings/inventory', { acceptingReports: boolean(true) }],
       ['users/test-admin', { role: text('ADMIN'), enabled: boolean(true) }],
@@ -71,11 +78,11 @@ test('backs up linked inventory data and restores only missing records in anothe
     await seed(target, [['computers/test-pc', card], ['settings/inventory', { acceptingReports: boolean(false) }]]);
     const backupArgs = ['backup', '--project', source, '--file', copy];
     const backup = success(...backupArgs);
-    assert.deepEqual(backup.документы, { computers: 1, inventoryReports: 1, locations: 102, locationRenames: 1, peripherals: 1 });
+    assert.deepEqual(backup.документы, { computers: 1, inventoryReports: 1, locations: 102, locationRenames: 1, peripherals: 2 });
     assert.equal(run(...backupArgs).status, 1);
 
     const plan = ['restore', '--project', target, '--file', copy];
-    assert.equal(success(...plan).кСозданию, 105);
+    assert.equal(success(...plan).кСозданию, 106);
     assert.equal((await firestore(target, '/inventoryReports')).documents?.length ?? 0, 0);
     assert.equal(run('restore', '--project', source, '--file', copy, '--apply').status, 1);
 
@@ -83,14 +90,16 @@ test('backs up linked inventory data and restores only missing records in anothe
     await writeFile(tampered, original.replace('test-report', 'wrong-report'), 'utf8');
     assert.match(run('restore', '--project', target, '--file', tampered, '--apply').stderr, /Контрольная сумма/);
 
-    assert.equal(success(...plan, '--apply').создано, 105);
+    assert.equal(success(...plan, '--apply').создано, 106);
     assert.equal(success(...plan, '--apply').создано, 0);
     const restored = await firestore(target, '/inventoryReports/test-report');
     assert.equal(restored.fields.deviceId.stringValue, 'test-pc');
     assert.equal(restored.fields.submittedAt.timestampValue, date.timestampValue);
     assert.equal(restored.fields.hardware.mapValue.fields.ram.integerValue, '9007199254740993');
+    assert.deepEqual(restored.fields.peripheralScan, report.peripheralScan);
     assert.deepEqual((await firestore(target, '/computers/test-pc')).fields, card);
-    assert.equal((await firestore(target, '/peripherals/test-peripheral')).fields.name.stringValue, 'Test printer');
+    assert.deepEqual((await firestore(target, '/peripherals/test-peripheral')).fields, connected);
+    assert.deepEqual((await firestore(target, '/peripherals/test-switch')).fields, standalone);
     assert.equal((await firestore(target, '/settings/inventory')).fields.acceptingReports.booleanValue, false);
     assert.equal((await firestore(target, '/users')).documents?.length ?? 0, 0);
 

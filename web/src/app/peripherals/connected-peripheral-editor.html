@@ -17,6 +17,21 @@
                 (input)="update(device.id, field.key, $event.target.value)">
             </label>
           }
+          @if (existingIds().has(device.id) && device.placement.kind === 'CONNECTED') {
+            <label>Подключено к ПК
+              <select #destination (change)="move(device.id, destination.value)"
+                [disabled]="data.cardsLoading() || !computers().length">
+                @for (computer of computers(); track computer.deviceId) {
+                  <option [value]="computer.deviceId" [selected]="computer.deviceId === device.placement.computerId">
+                    {{ computer.hostname }} · {{ computer.building }} / {{ computer.floor }} / {{ computer.room }}
+                  </option>
+                }
+              </select>
+            </label>
+            @if (device.placement.computerId !== computerId()) {
+              <p class="wide muted">Устройство перейдёт к выбранному ПК после сохранения.</p>
+            }
+          }
         </div>
       </details>
       <button type="button" class="danger-text connected-device-remove" [disabled]="confirming() === device.id"

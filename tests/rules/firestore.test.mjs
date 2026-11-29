@@ -138,6 +138,40 @@ test('a submitted peripheral scan stays immutable and observation changes requir
   manualEdit.set(version, { updatedAt: serverTimestamp() });
   await assertSucceeds(manualEdit.commit());
   assert.equal((await getDocFromServer(peripheralRef)).get('observation.status'), 'NOT_DETECTED');
+
+  const fourthId = randomUUID();
+  await submit({ ...submission(fourthId), peripheralScan });
+  const afterThird = (await getDocFromServer(counterpart)).data();
+  await assertSucceeds(updateDoc(doc(admin, reportPath(fourthId)), review('REJECTED')));
+  assert.deepEqual((await getDocFromServer(counterpart)).data(), afterThird);
+  assert.equal((await getDocFromServer(peripheralRef)).get('observation.status'), 'NOT_DETECTED');
+
+  const fifthId = randomUUID();
+  const fifth = await submit({ ...submission(fifthId), peripheralScan });
+  const observedAgain = { ...linked, name: 'Manual name', observation: { localId, reportId: fifthId, status: 'DETECTED' } };
+  await assertSucceeds(apply(fifth, observedAgain, afterThird));
+
+  const destination = 'smbios-' + randomUUID();
+  const destinationReport = await submit({ ...submission(randomUUID()), deviceId: destination });
+  await accept(destinationReport.reportId, true);
+  const transfer = (db, computerId, observation) => {
+    const batch = writeBatch(db);
+    batch.update(doc(db, peripheralRef.path), {
+      placement: { kind: 'CONNECTED', computerId },
+      observation: observation ?? deleteField(),
+    });
+    batch.set(doc(db, version.path), { updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertFails(transfer(admin, deviceId));
+  await assertFails(transfer(admin, 'smbios-' + randomUUID()));
+  await assertFails(transfer(admin, destination, observedAgain.observation));
+  await assertFails(transfer(env.authenticatedContext(userId).firestore(), destination));
+  await assertSucceeds(transfer(admin, destination));
+  const { observation, ...card } = observedAgain;
+  assert.deepEqual((await getDocFromServer(peripheralRef)).data(), {
+    ...card, placement: { kind: 'CONNECTED', computerId: destination },
+  });
 });
 
 before(async () => {

@@ -430,7 +430,9 @@ service cloud.firestore {
 
     function validPeripheralObservation(device, before) {
       let observation = device.get('observation', null);
-      return !device.keys().hasAny(['observation']) ? !before.keys().hasAny(['observation'])
+      return !device.keys().hasAny(['observation'])
+        ? !before.keys().hasAny(['observation']) || (device.placement.kind == 'CONNECTED'
+          && before.placement.kind == 'CONNECTED' && device.placement.computerId != before.placement.computerId)
         : device.placement.kind == 'CONNECTED' && observation is map
           && observation.keys().toSet() == ['reportId', 'localId', 'status'].toSet()
           && validUuid(observation.reportId) && validPeripheralLocalId(observation.localId)

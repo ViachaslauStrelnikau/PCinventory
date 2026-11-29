@@ -1,5 +1,7 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { peripheralTypes, type Peripheral } from '../core/contracts/peripheral';
+import { InventoryData } from '../core/inventory-data';
+import { collator } from '../registry/registry-state';
 
 type Field = 'name' | 'type' | 'manufacturer' | 'model' | 'inventoryNumber';
 
@@ -8,6 +10,7 @@ type Field = 'name' | 'type' | 'manufacturer' | 'model' | 'inventoryNumber';
   templateUrl: './connected-peripheral-editor.html',
 })
 export class ConnectedPeripheralEditor {
+  readonly data = inject(InventoryData);
   readonly computerId = input.required<string>();
   readonly devices = input.required<Peripheral[]>();
   readonly previous = input.required<readonly Peripheral[]>();
@@ -23,6 +26,12 @@ export class ConnectedPeripheralEditor {
   ];
   readonly removed = signal<Peripheral[]>([]);
   readonly existingIds = computed(() => new Set(this.previous().map(device => device.id)));
+  readonly computers = computed(() => this.data.cards().slice()
+    .sort((left, right) => collator.compare(left.hostname, right.hostname)));
+
+  constructor() {
+    if (!this.data.cardsLoaded() && !this.data.cardsLoading()) void this.data.refreshCards();
+  }
 
   add(): void {
     this.devicesChange.emit([...this.devices(), {
@@ -33,6 +42,12 @@ export class ConnectedPeripheralEditor {
 
   update(id: string, key: Field, value: string): void {
     this.devicesChange.emit(this.devices().map(device => device.id === id ? { ...device, [key]: value } : device));
+  }
+
+  move(id: string, computerId: string): void {
+    if (!this.existingIds().has(id) || !this.computers().some(card => card.deviceId === computerId)) return;
+    this.devicesChange.emit(this.devices().map(device => device.id === id
+      ? { ...device, placement: { kind: 'CONNECTED', computerId } } : device));
   }
 
   remove(id: string): void {

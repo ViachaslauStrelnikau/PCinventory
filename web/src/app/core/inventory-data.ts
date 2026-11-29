@@ -460,12 +460,20 @@ export class InventoryData {
     const nextById = new Map(nextPeripherals.map(device => [device.id, device]));
     const changed = nextPeripherals.filter(device => fingerprint(device) !== fingerprint(previousById.get(device.id)));
     const removed = previousPeripherals.filter(device => !nextById.has(device.id));
-    if ([...changed, ...removed].some(device => device.placement.kind !== 'CONNECTED'
-        || device.placement.computerId !== seen.deviceId)) {
+    if (previousPeripherals.some(device => device.placement.kind !== 'CONNECTED'
+        || device.placement.computerId !== seen.deviceId) || changed.some(device => device.placement.kind !== 'CONNECTED'
+        || (device.placement.computerId !== seen.deviceId && !previousById.has(device.id)))) {
       throw new InventoryError('Устройство должно быть привязано к редактируемому компьютеру.');
     }
     await runTransaction(db, async transaction => {
       sameVersion(decode((await transaction.get(ref)).data()), this.originalCards.get(seen) ?? seen);
+      const destinations = new Set(changed.flatMap(device => device.placement.kind === 'CONNECTED'
+        && device.placement.computerId !== seen.deviceId ? [device.placement.computerId] : []));
+      for (const destination of destinations) {
+        if (!(await transaction.get(doc(db, 'computers', destination))).exists()) {
+          throw new InventoryError('Выбранный компьютер больше не существует.');
+        }
+      }
       const changes = await Promise.all([...changed, ...removed].map(async device => {
         const deviceRef = doc(db, 'peripherals', device.id);
         const current = (await transaction.get(deviceRef)).data();
@@ -477,9 +485,12 @@ export class InventoryData {
       const moved = seen.building !== updates.building || seen.floor !== updates.floor || seen.room !== updates.room;
       await indexLocation(transaction, db, entry.assignment, moved).catch(directoryError);
       for (const change of changes) {
-        const { id, ...fields } = change.device;
-        if (nextById.has(id)) transaction.set(change.ref, fields);
-        else transaction.delete(change.ref);
+        const { id, observation, ...fields } = change.device;
+        if (!nextById.has(id)) transaction.delete(change.ref);
+        else {
+          const stays = fields.placement.kind === 'CONNECTED' && fields.placement.computerId === seen.deviceId;
+          transaction.set(change.ref, observation && stays ? { ...fields, observation } : fields);
+        }
       }
       transaction.update(ref, { ...updates, assignmentUpdatedAt: serverTimestamp(), assignmentUpdatedBy: session.uid });
     });
