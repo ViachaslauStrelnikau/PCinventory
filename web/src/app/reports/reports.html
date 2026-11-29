@@ -97,6 +97,51 @@
                 }
               </fieldset>
             }
+            <section class="item-edit" aria-labelledby="report-peripheral-review">
+              <h2 id="report-peripheral-review">Подключённая периферия</h2>
+              @if (item.peripheralScan; as scan) {
+                @if (scan.status === 'PARTIAL') {
+                  <p class="muted">Сканирование неполное. Для отметки «Не обнаружено» нужен полный отчёт.</p>
+                }
+                @if (peripheralSnapshot(); as snapshot) {
+                  @for (row of peripheralRows(); track row.index) {
+                    <div class="review-peripheral">
+                      <ng-container *ngTemplateOutlet="peripheralSummary; context: { $implicit: row.device }" />
+                      @if (row.exact.length === 1) {
+                        <small>Совпадение по идентификатору · {{ row.exact[0].name }}</small>
+                      } @else if (row.exact.length > 1 || row.similar.length > 1) {
+                        <small>Несколько возможных совпадений. Проверьте карточки перед выбором.</small>
+                      } @else if (row.similar.length === 1) {
+                        <small>Возможное совпадение · {{ row.similar[0].name }}</small>
+                      } @else {
+                        <small>Новое устройство или изменились данные.</small>
+                      }
+                      <label>Действие для «{{ row.device.name }}»
+                        <select [ngModel]="peripheralChoices().get(row.index) ?? ''"
+                          (ngModelChange)="choosePeripheral(row.index, $event)" [disabled]="busy()">
+                          <option value="">Пропустить строку</option>
+                          @if (row.canAdd) { <option [value]="addPeripheral">Добавить устройство</option> }
+                          @for (device of (row.exact.length ? row.exact : snapshot.cards); track device.id) {
+                            <option [value]="device.id">Сопоставить: {{ device.name }}{{ device.inventoryNumber ? ' · № ' + device.inventoryNumber : '' }} · {{ device.id.slice(0, 8) }}</option>
+                          }
+                        </select>
+                      </label>
+                    </div>
+                  } @empty {
+                    <p class="muted">Отчёт не содержит обнаруженных устройств.</p>
+                  }
+                  @if (missingPeripherals().length) {
+                    <div class="notice warning">
+                      <p>После принятия отчёта устройства останутся привязанными к ПК с отметкой «Не обнаружено».</p>
+                      <ul>@for (device of missingPeripherals(); track device.id) { <li>{{ device.name }}</li> }</ul>
+                    </div>
+                  }
+                  @if (peripheralError()) { <p class="notice error" role="alert">{{ peripheralError() }}</p> }
+                }
+              } @else {
+                <p class="muted">Агент не передал сведения о периферии. Карточки устройств сохранят текущие данные.</p>
+              }
+            </section>
             @if (rejectConfirmation()) {
               <div class="notice warning"><p>Отклонить этот отчёт?</p><div class="actions">
                 <button type="button" (click)="rejectConfirmation.set(false)" [disabled]="busy()">Отмена</button>
@@ -105,13 +150,25 @@
             } @else {
               <div class="actions editor-actions">
                 <button type="button" class="primary" (click)="review(item, 'ACCEPTED')"
-                  [disabled]="busy() || loadingCard() || !!cardError() || stale() || (moved() && !confirmedLocation()) || (renamed() && !confirmedHost())">Принять отчёт</button>
+                  [disabled]="busy() || loadingCard() || !!cardError() || stale() || (moved() && !confirmedLocation())
+                    || (renamed() && !confirmedHost()) || (!!item.peripheralScan && (!peripheralSnapshot() || !!peripheralError()))">Принять отчёт</button>
                 <button type="button" class="danger-text" (click)="rejectConfirmation.set(true)" [disabled]="busy()">Отклонить</button>
               </div>
             }
           </section>
         } @else {
           <section class="panel section"><h2>Данные обработанного отчёта</h2><app-record-details [entry]="next" /></section>
+          @if (item.peripheralScan; as scan) {
+            <section class="panel section">
+              <h2>Периферия в исходном отчёте</h2>
+              @if (scan.status === 'PARTIAL') { <p class="muted">Сканирование неполное.</p> }
+              @for (device of scan.devices; track $index) {
+                <div class="review-peripheral">
+                  <ng-container *ngTemplateOutlet="peripheralSummary; context: { $implicit: device }" />
+                </div>
+              } @empty { <p class="muted">Отчёт не содержит обнаруженных устройств.</p> }
+            </section>
+          }
         }
         @if (item.correction) {
           <details class="panel section technical-meta"><summary>Исходные данные агента</summary><app-record-details [entry]="item" /></details>
@@ -122,3 +179,7 @@
     }
   </div>
 </div>
+<ng-template #peripheralSummary let-device>
+  <strong>{{ device.name }}</strong>
+  <span class="muted">{{ device.type }}{{ device.manufacturer ? ' · ' + device.manufacturer : '' }}{{ device.model ? ' · ' + device.model : '' }}{{ device.inventoryNumber ? ' · Инв. № ' + device.inventoryNumber : '' }}</span>
+</ng-template>

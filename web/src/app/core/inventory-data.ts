@@ -11,6 +11,7 @@ import { changeDirectory, directoryVersion, indexLocation, listLocations, loadDi
 import { readComputer, readReport } from './contracts/inventory-contract';
 import type { Assignment, ComputerDocument, ContractTimestamp, Hardware, InventoryReport } from './contracts/inventory-types';
 import type { Peripheral, PeripheralFields } from './contracts/peripheral';
+import { peripheralReviewChanges, type PeripheralDecisions } from './peripheral-review';
 import { meetsPasswordPolicy, passwordHint } from './password-policy';
 import { firebaseOptions, localFirebase, localFirestoreHost, localFirestorePort } from './firebase-environment';
 
@@ -20,6 +21,7 @@ export type OptionalField = keyof typeof optionalFields;
 export const optionalKeys = Object.keys(optionalFields) as OptionalField[];
 
 export type Entry = { hardware: Hardware; assignment: Assignment };
+export type PeripheralReviewSnapshot = { version: unknown; cards: Peripheral[] };
 type Session = { uid: string; email: string; role: 'ADMIN' | 'USER' };
 
 export function editorEntry(card: ComputerDocument): Entry {
@@ -313,6 +315,12 @@ export class InventoryData {
     return result.docs.map(item => ({ ...item.data(), id: item.id }) as Peripheral);
   }
 
+  async loadPeripheralReview(computerId: string): Promise<PeripheralReviewSnapshot> {
+    const { db } = this.adminConnection();
+    const version = decode((await getDoc(directoryVersion(db))).get('updatedAt'));
+    return { version, cards: await this.loadPeripherals(computerId) };
+  }
+
   async savePeripheral(fields: PeripheralFields, previous: Peripheral | null): Promise<string> {
     const { db } = this.adminConnection();
     const id = previous?.id ?? crypto.randomUUID();
@@ -519,9 +527,13 @@ export class InventoryData {
   }
 
   async review(seen: InventoryReport, seenCard: ComputerDocument | null, selected: ReadonlySet<OptionalField>,
-      status: 'ACCEPTED' | 'REJECTED'): Promise<void> {
+      status: 'ACCEPTED' | 'REJECTED', peripheralReview?: { snapshot: PeripheralReviewSnapshot; decisions: PeripheralDecisions }): Promise<void> {
     const { db, session } = this.adminConnection();
     const location = effective(seen).assignment;
+    const scan = status === 'ACCEPTED' ? seen.peripheralScan : undefined;
+    if (scan && !peripheralReview) throw new InventoryError('Загрузите сравнение периферии перед принятием отчёта.');
+    const peripheralChanges = scan && peripheralReview
+      ? peripheralReviewChanges(scan, peripheralReview.snapshot.cards, peripheralReview.decisions, seen.reportId, seen.deviceId) : [];
     await runTransaction(db, async transaction => {
       const ref = doc(db, 'inventoryReports', seen.reportId);
       sameVersion(decode((await transaction.get(ref)).data()), seen);
@@ -532,8 +544,14 @@ export class InventoryData {
         const original = seenCard ? this.originalCards.get(seenCard) ?? seenCard : null;
         sameVersion(snapshot.exists() ? decode(snapshot.data()) : null, original);
         if (isStale(seen, seenCard)) throw new InventoryError('Отчёт устарел. Его можно отклонить.');
+        if (scan && peripheralReview) {
+          sameVersion(decode((await transaction.get(directoryVersion(db))).get('updatedAt')), peripheralReview.snapshot.version);
+        }
         await indexLocation(transaction, db, location).catch(directoryError);
         transaction.set(cardRef, this.acceptedCard(seen, original, selected, session.uid));
+        for (const { id, ...fields } of peripheralChanges) {
+          transaction.set(doc(db, 'peripherals', id), fields);
+        }
       }
       transaction.update(ref, { status, reviewedAt: serverTimestamp(), reviewedBy: session.uid });
     });

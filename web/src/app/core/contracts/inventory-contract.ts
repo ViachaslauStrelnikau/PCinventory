@@ -17,6 +17,10 @@ export function readReport(value: unknown): InventoryReport {
   const { correction, ...original } = value;
   requireValid(jsonSize(original) <= MAX_REPORT_BYTES, 'report exceeds 64 KiB');
   checkHardware(value.deviceId, value.hardware);
+  if (value.peripheralScan) {
+    const ids = value.peripheralScan.devices.flatMap(device => device.localId === null ? [] : [device.localId]);
+    requireValid(new Set(ids).size === ids.length, 'duplicate peripheral localId');
+  }
   if (value.status !== 'PENDING') {
     requireValid(atOrAfter(value.reviewedAt, value.submittedAt), 'reviewedAt');
   }

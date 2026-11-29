@@ -3,6 +3,28 @@
   "$id": "https://pcinventory.invalid/contracts/v1/computer-report.schema.json",
   "title": "PCinventory submitted report v1",
   "$defs": {
+    "peripheralObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["localId", "name", "type", "manufacturer", "model", "inventoryNumber"],
+      "properties": {
+        "localId": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}(?![\\s\\S])" },
+        "name": { "type": "string", "$ref": "#/$defs/nonBlankPeripheralText", "maxLength": 255 },
+        "type": { "type": "string", "$ref": "#/$defs/nonBlankPeripheralText", "maxLength": 120 },
+        "manufacturer": { "$ref": "#/$defs/optionalPeripheralText" },
+        "model": { "$ref": "#/$defs/optionalPeripheralText" },
+        "inventoryNumber": { "$ref": "#/$defs/optionalPeripheralText" }
+      }
+    },
+    "nonBlankPeripheralText": {
+      "type": "string",
+      "pattern": "[^\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
+    },
+    "optionalPeripheralText": {
+      "type": "string",
+      "maxLength": 256,
+      "anyOf": [{ "const": "" }, { "$ref": "#/$defs/nonBlankPeripheralText" }]
+    },
     "agentHardware": {
       "type": "object",
       "$ref": "shared.schema.json#/$defs/hardware",
@@ -37,6 +59,19 @@
     },
     "assignment": {
       "$ref": "shared.schema.json#/$defs/reportAssignment"
+    },
+    "peripheralScan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "devices"],
+      "properties": {
+        "status": { "enum": ["COMPLETE", "PARTIAL"] },
+        "devices": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/peripheralObservation" }
+        }
+      }
     },
     "submittedAt": {
       "$ref": "shared.schema.json#/$defs/timestamp"

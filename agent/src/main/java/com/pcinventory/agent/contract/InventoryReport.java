@@ -1,6 +1,7 @@
 package com.pcinventory.agent.contract;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.List;
 
 public final class InventoryReport {
     public String reportId;
@@ -10,6 +11,8 @@ public final class InventoryReport {
     public ContractTimestamp submittedAt;
     public String submittedBy;
     public Status status;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public PeripheralScan peripheralScan;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public ContractTimestamp reviewedAt;
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -25,4 +28,20 @@ public final class InventoryReport {
     }
 
     public enum Status { PENDING, ACCEPTED, REJECTED }
+
+    public static final class PeripheralScan {
+        public ScanStatus status;
+        public List<PeripheralObservation> devices;
+    }
+
+    public static final class PeripheralObservation {
+        public String localId;
+        public String name;
+        public String type;
+        public String manufacturer;
+        public String model;
+        public String inventoryNumber;
+    }
+
+    public enum ScanStatus { COMPLETE, PARTIAL }
 }

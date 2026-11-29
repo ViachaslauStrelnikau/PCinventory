@@ -96,6 +96,50 @@ test('peripheral cards are writable only by an administrator and require a valid
   await assertSucceeds(remove(admin));
 });
 
+test('a submitted peripheral scan stays immutable and observation changes require linked report acceptance', async () => {
+  const { localId, ...fields } = { localId: 'usb:123', name: 'Printer', type: 'Принтер',
+    manufacturer: '', model: '', inventoryNumber: '00001' };
+  const devices = Array.from({ length: 12 }, (_, i) => ({ ...fields, localId: i === 0 ? localId : null }));
+  const peripheralScan = { status: 'COMPLETE', devices };
+  const reportRef = doc(admin, reportPath(firstId));
+  const peripheralRef = doc(admin, 'peripherals', randomUUID());
+  const counterpart = doc(admin, cardPath(deviceId));
+  const version = doc(admin, 'settings/locationVersion');
+  await assertFails(setDoc(doc(collector, reportPath(firstId)), {
+    ...submission(), peripheralScan: devices,
+  }));
+  const original = await submit({ ...submission(), peripheralScan });
+  assert.deepEqual(original.peripheralScan, peripheralScan);
+  await assertFails(updateDoc(reportRef, { 'peripheralScan.status': 'PARTIAL' }));
+
+  const linked = { ...fields, placement: { kind: 'CONNECTED', computerId: deviceId },
+    observation: { localId, status: 'DETECTED', reportId: firstId } };
+  const apply = (report, peripheral, previous) => {
+    const batch = writeBatch(admin);
+    batch.set(peripheralRef, peripheral);
+    batch.set(counterpart, acceptedCard(report, previous));
+    batch.set(version, { updatedAt: serverTimestamp() });
+    batch.update(doc(admin, reportPath(report.reportId)), review());
+    return batch.commit();
+  };
+  await assertFails(apply(original, { ...linked, observation: { ...linked.observation, reportId: secondId } }));
+  assert.equal((await getDocFromServer(reportRef)).get('status'), 'PENDING');
+  assert.equal((await getDocFromServer(counterpart)).exists(), false);
+  await assertSucceeds(apply(original, linked));
+  const previous = (await getDocFromServer(counterpart)).data();
+  const second = await submit({ ...submission(secondId), peripheralScan: { status: 'PARTIAL', devices: [] } });
+  await assertFails(apply(second, { ...linked, observation: { localId, reportId: secondId, status: 'NOT_DETECTED' } }, previous));
+  assert.equal((await getDocFromServer(peripheralRef)).get('observation.status'), 'DETECTED');
+  const thirdId = randomUUID();
+  const third = await submit({ ...submission(thirdId), peripheralScan: { status: 'COMPLETE', devices: [] } });
+  await assertSucceeds(apply(third, { ...linked, observation: { localId, reportId: thirdId, status: 'NOT_DETECTED' } }, previous));
+  const manualEdit = writeBatch(admin);
+  manualEdit.update(peripheralRef, { name: 'Manual name' });
+  manualEdit.set(version, { updatedAt: serverTimestamp() });
+  await assertSucceeds(manualEdit.commit());
+  assert.equal((await getDocFromServer(peripheralRef)).get('observation.status'), 'NOT_DETECTED');
+});
+
 before(async () => {
   setLogLevel('silent');
   const port = emulatorPort('FIRESTORE_EMULATOR_HOST');
@@ -361,6 +405,9 @@ test('a fully populated report fits the rules budget and can be accepted', async
   assert.equal(card.computerModel, pending.hardware.computerModel);
 
   const dhcpReport = { ...pending, reportId: secondId, deviceId: 'local-' + secondId };
+  dhcpReport.peripheralScan = { status: 'COMPLETE', devices: Array.from({ length: 12 }, (_, index) => ({
+    localId: 'usb:example-' + index, name: 'Printer', type: 'Принтер', manufacturer: '', model: '', inventoryNumber: '',
+  })) };
   dhcpReport.hardware = {
     ...pending.hardware,
     identitySource: 'LOCAL',

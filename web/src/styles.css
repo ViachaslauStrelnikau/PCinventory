@@ -288,6 +288,7 @@ tbody tr:hover { background: #f8faff; }
 .connected-device-row summary { margin-inline-end: 6.5rem; padding-block: .47rem; overflow-wrap: anywhere; }
 .connected-device-row .form-grid { margin-top: .55rem; }
 .connected-device-remove { justify-self: end; align-self: start; }
+.review-peripheral { display: grid; gap: .25rem; padding-block: .65rem; border-top: 1px solid var(--line); }
 .editor-actions { margin-top: .95rem; }
 .technical-meta[open] > summary { margin-bottom: .45rem; }
 .danger-box { border-color: #ecc5c9; }

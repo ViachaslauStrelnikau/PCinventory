@@ -83,6 +83,9 @@
       <div><dt>Модель</dt><dd>{{ device.model || '—' }}</dd></div>
       @if (device.placement.kind === 'CONNECTED') {
         <div><dt>Подключено к ПК</dt><dd><a [routerLink]="['/computers', device.placement.computerId]">{{ computerName(device.placement.computerId) }}</a></dd></div>
+        @if (device.observation?.status === 'NOT_DETECTED') {
+          <div><dt>Результат инвентаризации</dt><dd><span class="badge pending">Не обнаружено</span></dd></div>
+        }
       } @else {
         <div><dt>Расположение</dt><dd>{{ standalonePlacementText(device.placement.location) }}</dd></div>
         <div><dt>Кабинет</dt><dd>{{ device.placement.location.room || 'Без кабинета' }}</dd></div>

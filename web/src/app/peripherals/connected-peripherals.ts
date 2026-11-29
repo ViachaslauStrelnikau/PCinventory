@@ -17,7 +17,9 @@ import { PeripheralCard } from './peripheral-card';
           @for (item of items(); track item.id) {
             <li><button type="button" class="record-link peripheral-list-button" [attr.aria-pressed]="selection()[0]?.id === item.id"
               (click)="selection.set([item])">{{ item.name }}</button>
-              <span class="muted">{{ item.type }}{{ item.model ? ' · ' + item.model : '' }}</span></li>
+              <span class="muted">{{ item.type }}{{ item.model ? ' · ' + item.model : '' }}</span>
+              @if (item.observation?.status === 'NOT_DETECTED') { <span class="badge pending">Не обнаружено</span> }
+            </li>
           } @empty { <li class="muted">Подключённые устройства пока не учтены.</li> }
         </ul>
       }

@@ -122,6 +122,7 @@ export type InventoryReport = {
   deviceId: string;
   hardware: AgentHardware;
   assignment: Assignment;
+  peripheralScan?: import('./peripheral').PeripheralScan;
   submittedAt: ContractTimestamp;
   submittedBy: string;
   correction?: {

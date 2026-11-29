@@ -82,7 +82,7 @@ service cloud.firestore {
 
     function validReportAssignment(assignment) {
       return assignment is map && assignment.keys().hasOnly(assignmentKeys())
-        && assignment.keys().hasAll(['building', 'floor', 'room']) && validLocation(assignment)
+        && validLocation(assignment)
         && nonBlank(assignment.get('inventoryNumber', '_'), 256)
         && nonBlank(assignment.get('employeeName', '_'), 256)
         && nonBlank(assignment.get('department', '_'), 256)
@@ -143,12 +143,23 @@ service cloud.firestore {
     }
 
     function validSubmission(report, reportId) {
-      let fields = ['reportId', 'deviceId', 'hardware', 'assignment', 'submittedAt', 'submittedBy', 'status'];
-      return report.keys().toSet() == fields.toSet()
+      // Like the hardware arrays, scan items are validated in both report codecs before use.
+      return report.keys().hasOnly(['reportId', 'deviceId', 'hardware', 'assignment', 'submittedAt', 'submittedBy', 'status', 'peripheralScan'])
         && validUuid(reportId) && report.reportId == reportId
         && report.status == 'PENDING' && report.submittedBy == request.auth.uid
         && report.submittedAt == request.time
+        && report.get('peripheralScan', {}) is map
         && validReportAssignment(report.assignment) && validAgentHardware(report.hardware, report.deviceId);
+    }
+
+    function validPeripheralFields(device) {
+      return nonBlank(device.name, 255) && nonBlank(device.type, 120)
+        && blankOrText(device.manufacturer, 256) && blankOrText(device.model, 256)
+        && blankOrText(device.inventoryNumber, 256);
+    }
+
+    function validPeripheralLocalId(id) {
+      return id == null || (id is string && id.matches('^[a-z0-9][a-z0-9._:-]{0,127}$'));
     }
 
     function validAgentHardware(h, deviceId) {
@@ -417,13 +428,32 @@ service cloud.firestore {
           && (placement.ipv4 == '' || placement.ipv4.matches('^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])[.]){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')));
     }
 
+    function validPeripheralObservation(device, before) {
+      let observation = device.get('observation', null);
+      return !device.keys().hasAny(['observation']) ? !before.keys().hasAny(['observation'])
+        : device.placement.kind == 'CONNECTED' && observation is map
+          && observation.keys().toSet() == ['reportId', 'localId', 'status'].toSet()
+          && validUuid(observation.reportId) && validPeripheralLocalId(observation.localId)
+          && observation.status in ['DETECTED', 'NOT_DETECTED']
+          && ((observation == before.get('observation', null) && device.placement == before.placement)
+            || acceptedPeripheralObservation(observation, device.placement.computerId));
+    }
+
+    function acceptedPeripheralObservation(observation, computerId) {
+      let path = reportPath(observation.reportId);
+      let reviewed = getAfter(path).data;
+      return get(path).data.status == 'PENDING' && reviewed.status == 'ACCEPTED' && reviewed.deviceId == computerId
+        && reviewed.keys().hasAny(['peripheralScan'])
+        && (observation.status != 'NOT_DETECTED' || (observation.localId != null && reviewed.peripheralScan.status == 'COMPLETE'));
+    }
+
     match /peripherals/{id} {
       allow get, list: if canReadComputers();
       allow create, update: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched()
-        && request.resource.data.keys().toSet() == ['name', 'type', 'manufacturer', 'model', 'inventoryNumber', 'placement'].toSet()
-        && nonBlank(request.resource.data.name, 255) && nonBlank(request.resource.data.type, 120)
-        && blankOrText(request.resource.data.manufacturer, 256) && blankOrText(request.resource.data.model, 256)
-        && blankOrText(request.resource.data.inventoryNumber, 256) && validPeripheralPlacement(request.resource.data.placement);
+        && request.resource.data.keys().toSet().difference(['observation'].toSet())
+          == ['name', 'type', 'manufacturer', 'model', 'inventoryNumber', 'placement'].toSet()
+        && validPeripheralFields(request.resource.data) && validPeripheralPlacement(request.resource.data.placement)
+        && validPeripheralObservation(request.resource.data, resource == null ? {} : resource.data);
       allow delete: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched();
     }
 

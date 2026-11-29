@@ -8,6 +8,55 @@ import computer from '../../contracts/fixtures/computer.json' with { type: 'json
 import manualComputer from '../../contracts/fixtures/manual-computer.json' with { type: 'json' };
 import corrected from '../../contracts/fixtures/corrected-report.json' with { type: 'json' };
 import { readComputer, readReport } from '../src/app/core/contracts/inventory-contract.ts';
+import { ADD_PERIPHERAL, missingPeripherals, peripheralReviewChanges, peripheralReviewError,
+  peripheralReviewRows } from '../src/app/core/peripheral-review.ts';
+
+const printer = { name: 'Printer', type: 'Принтер', manufacturer: 'Vendor', model: 'P100', inventoryNumber: '', localId: 'usb:111' };
+
+test('reads a complete empty scan, a partial scan and a legacy report independently', () => {
+  const partialScan = { status: 'PARTIAL', devices: [printer, { ...printer, localId: null }] };
+  assert.equal(readReport(pending).peripheralScan, undefined);
+  assert.deepEqual(readReport({ ...pending, peripheralScan: { status: 'COMPLETE', devices: [] } }).peripheralScan.devices, []);
+  assert.deepEqual(readReport({ ...pending, peripheralScan: partialScan }).peripheralScan, partialScan);
+  assert.throws(() => readReport({ ...pending, peripheralScan: { ...partialScan, devices: [printer, printer] } }),
+    /duplicate peripheral localId/);
+  assert.throws(() => readReport({ ...pending, peripheralScan: { ...partialScan, devices: [{ ...printer, type: '   ' }] } }),
+    /JSON Schema/);
+  assert.throws(() => readReport({ ...pending,
+    peripheralScan: { ...partialScan, devices: Array.from({ length: 13 }, () => ({ ...printer, localId: null })) } }),
+    /JSON Schema/);
+});
+
+test('review preserves manual fields, blocks ambiguous duplicate mappings and marks confidently missing devices', () => {
+  const { localId, ...fields } = printer;
+  const deviceId = pending.deviceId;
+  const placement = { kind: 'CONNECTED', computerId: deviceId };
+  const reportId = pending.reportId;
+  const cards = [
+    { ...fields, id: 'first', inventoryNumber: '00042', placement,
+      observation: { reportId, localId, status: 'DETECTED' } },
+    { ...fields, id: 'second', name: 'Missing scanner', placement,
+      observation: { reportId, localId: 'usb:222', status: 'DETECTED' } },
+    { ...fields, id: 'manual', name: 'Manual printer', placement },
+  ];
+  const scan = { status: 'COMPLETE', devices: [printer, { ...printer, localId: null }, { ...printer, localId: 'usb:333' }] };
+  assert.deepEqual(peripheralReviewRows(scan, cards)[0].exact.map(device => device.id), ['first']);
+  assert.match(peripheralReviewError(scan, cards, new Map([[0, ADD_PERIPHERAL]])), /Проверьте/);
+  assert.match(peripheralReviewError(scan, cards, new Map([[1, 'manual'], [2, 'manual']])), /нескольких/);
+  assert.deepEqual(missingPeripherals({ ...scan, status: 'PARTIAL' }, cards, new Map()), []);
+  assert.deepEqual(missingPeripherals(scan, cards, new Map()).map(device => device.id), ['second']);
+  const changes = peripheralReviewChanges(scan, cards, new Map([[0, 'first'], [2, ADD_PERIPHERAL]]), reportId, deviceId);
+  assert.equal(changes[0].observation.status, 'NOT_DETECTED');
+  assert.equal(changes[1].inventoryNumber, '00042');
+  assert.equal(changes[2].placement.computerId, deviceId);
+  const returned = { ...cards[0], observation: { ...cards[0].observation, status: 'NOT_DETECTED' } };
+  assert.equal(peripheralReviewChanges(scan, [returned], new Map([[0, returned.id]]), reportId, deviceId)
+    .at(0).observation.status, 'DETECTED');
+  const ambiguous = [...cards, { ...cards[0], id: 'duplicate' }];
+  assert.equal(peripheralReviewRows(scan, ambiguous)[0].exact.length, 2);
+  assert.deepEqual(missingPeripherals({ status: 'COMPLETE', devices: [{ ...printer, localId: null }] }, cards, new Map())
+    .map(device => device.id), ['second']);
+});
 
 const sources = { pending, partial, accepted, computer, 'manual-computer': manualComputer, corrected };
 for (const fixture of cases) {

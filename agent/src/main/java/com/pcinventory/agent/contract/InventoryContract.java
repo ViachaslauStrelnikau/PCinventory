@@ -11,6 +11,8 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 
 public final class InventoryContract {
     private static final String SCHEMA_PREFIX = "https://pcinventory.invalid/contracts/v1/";
@@ -33,6 +35,12 @@ public final class InventoryContract {
         checkReportSize(json, (ObjectNode) node);
         InventoryReport report = JSON.treeToValue(node, InventoryReport.class);
         ContractConsistency.checkHardware(report.deviceId, report.hardware);
+        if (report.peripheralScan != null) {
+            Set<String> ids = new HashSet<>();
+            for (InventoryReport.PeripheralObservation device : report.peripheralScan.devices) {
+                require(device.localId == null || ids.add(device.localId), "duplicate peripheral localId");
+            }
+        }
         require(report.reviewedAt == null || !report.reviewedAt.isBefore(report.submittedAt), "reviewedAt");
         if (report.correction != null) {
             InventoryReport.Correction correction = report.correction;

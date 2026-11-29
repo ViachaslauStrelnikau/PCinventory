@@ -66,6 +66,22 @@ class InventoryContractTest {
     }
 
     @Test
+    void peripheralScanRoundTripsAndRejectsDuplicateLocalIds() throws IOException {
+        ObjectNode report = (ObjectNode) fixture("pending-report");
+        ObjectNode scan = report.putObject("peripheralScan").put("status", "PARTIAL");
+        ArrayNode devices = scan.putArray("devices");
+        ObjectNode printer = devices.addObject().put("localId", "usb:123").put("name", "Printer")
+                .put("type", "Printer").put("manufacturer", "").put("model", "Test").put("inventoryNumber", "001");
+        devices.add(printer.deepCopy().putNull("localId"));
+        InventoryReport parsed = InventoryContract.readReport(JSON.writeValueAsBytes(report));
+        assertEquals(scan, JSON.readTree(InventoryContract.writeReport(parsed)).get("peripheralScan"));
+        devices.add(printer.deepCopy());
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> InventoryContract.readReport(JSON.writeValueAsBytes(report)));
+        assertEquals("Invalid inventory data: duplicate peripheral localId", exception.getMessage());
+    }
+
+    @Test
     void rejectsOversizedReport() throws IOException {
         JsonNode report = fixture("pending-report");
         ArrayNode disks = (ArrayNode) report.at("/hardware/disks");
