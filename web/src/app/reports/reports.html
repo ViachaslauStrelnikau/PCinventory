@@ -182,4 +182,5 @@
 <ng-template #peripheralSummary let-device>
   <strong>{{ device.name }}</strong>
   <span class="muted">{{ device.type }}{{ device.manufacturer ? ' · ' + device.manufacturer : '' }}{{ device.model ? ' · ' + device.model : '' }}{{ device.inventoryNumber ? ' · Инв. № ' + device.inventoryNumber : '' }}</span>
+  @if (monitorText(device.monitor); as specs) { <span>{{ specs }}</span> }
 </ng-template>

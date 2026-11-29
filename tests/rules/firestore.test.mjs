@@ -47,9 +47,9 @@ test('peripheral cards are writable only by an administrator and require a valid
   const base = { name: 'SW-01', type: 'Коммутатор', manufacturer: '', model: '', inventoryNumber: '00001' };
   const placement = { kind: 'STANDALONE', location: { building: 'Корпус А', floor: '02', room: '' },
     hostname: 'sw-01', networkMode: 'DHCP', ipv4: '192.0.2.10' };
-  const save = (db, value) => {
+  const save = (db, value, fields = base) => {
     const batch = writeBatch(db);
-    batch.set(doc(db, path), { ...base, placement: value });
+    batch.set(doc(db, path), { ...fields, placement: value });
     batch.set(doc(db, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
     return batch.commit();
   };
@@ -65,6 +65,12 @@ test('peripheral cards are writable only by an administrator and require a valid
   await accept(firstId, true);
   await assertSucceeds(save(admin, connected));
   await assertFails(save(admin, { ...connected, ipv4: '' }));
+  const monitor = { diagonalInches: 23.8, widthPx: 1920, heightPx: 1080 };
+  const monitorCard = { ...base, type: 'Монитор', monitor };
+  await assertSucceeds(save(admin, connected, monitorCard));
+  await assertSucceeds(save(admin, placement, monitorCard));
+  await assertFails(save(admin, placement, { ...base, monitor }));
+  await assertFails(save(admin, placement, { ...monitorCard, monitor: { ...monitor, heightPx: null } }));
 
   const remove = db => {
     const batch = writeBatch(db);

@@ -13,8 +13,24 @@
         "type": { "type": "string", "$ref": "#/$defs/nonBlankPeripheralText", "maxLength": 120 },
         "manufacturer": { "$ref": "#/$defs/optionalPeripheralText" },
         "model": { "$ref": "#/$defs/optionalPeripheralText" },
-        "inventoryNumber": { "$ref": "#/$defs/optionalPeripheralText" }
-      }
+        "inventoryNumber": { "$ref": "#/$defs/optionalPeripheralText" },
+        "monitor": { "$ref": "#/$defs/monitorSpecs" }
+      },
+      "if": { "properties": { "type": { "type": "string", "pattern": "^\\s*[Мм][Оо][Нн][Ии][Тт][Оо][Рр]\\s*$" } } },
+      "else": { "properties": { "monitor": false } }
+    },
+    "monitorSpecs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["diagonalInches", "widthPx", "heightPx"],
+      "properties": {
+        "diagonalInches": { "type": ["number", "null"], "minimum": 0.1, "maximum": 1000 },
+        "widthPx": { "type": ["integer", "null"], "minimum": 1, "maximum": 32768 },
+        "heightPx": { "type": ["integer", "null"], "minimum": 1, "maximum": 32768 }
+      },
+      "if": { "properties": { "widthPx": { "type": "null" } } },
+      "then": { "properties": { "heightPx": { "type": "null" } } },
+      "else": { "properties": { "heightPx": { "type": "integer" } } }
     },
     "nonBlankPeripheralText": {
       "type": "string",
@@ -66,6 +82,7 @@
       "required": ["status", "devices"],
       "properties": {
         "status": { "enum": ["COMPLETE", "PARTIAL"] },
+        "monitorDetection": { "type": "boolean" },
         "devices": {
           "type": "array",
           "maxItems": 12,

@@ -155,7 +155,22 @@ service cloud.firestore {
     function validPeripheralFields(device) {
       return nonBlank(device.name, 255) && nonBlank(device.type, 120)
         && blankOrText(device.manufacturer, 256) && blankOrText(device.model, 256)
-        && blankOrText(device.inventoryNumber, 256);
+        && blankOrText(device.inventoryNumber, 256)
+        && (!('monitor' in device) || validMonitorSpecs(device.type, device.monitor));
+    }
+
+    function validMonitorSpecs(type, specs) {
+      let diagonal = specs.diagonalInches;
+      return isMonitorType(type)
+        && specs.keys().hasOnly(['diagonalInches', 'widthPx', 'heightPx'])
+        && (diagonal == null || ((diagonal is int || diagonal is float) && diagonal >= 0.1 && diagonal <= 1000))
+        && ((specs.widthPx == null && specs.heightPx == null)
+          || (specs.widthPx is int && specs.widthPx >= 1 && specs.widthPx <= 32768
+            && specs.heightPx is int && specs.heightPx >= 1 && specs.heightPx <= 32768));
+    }
+
+    function isMonitorType(type) {
+      return type.matches('^[\\s]*[Мм][Оо][Нн][Ии][Тт][Оо][Рр][\\s]*$');
     }
 
     function validPeripheralLocalId(id) {
@@ -438,21 +453,22 @@ service cloud.firestore {
           && validUuid(observation.reportId) && validPeripheralLocalId(observation.localId)
           && observation.status in ['DETECTED', 'NOT_DETECTED']
           && ((observation == before.get('observation', null) && device.placement == before.placement)
-            || acceptedPeripheralObservation(observation, device.placement.computerId));
+            || acceptedPeripheralObservation(observation, device.placement.computerId, device.type));
     }
 
-    function acceptedPeripheralObservation(observation, computerId) {
+    function acceptedPeripheralObservation(observation, computerId, type) {
       let path = reportPath(observation.reportId);
       let reviewed = getAfter(path).data;
       return get(path).data.status == 'PENDING' && reviewed.status == 'ACCEPTED' && reviewed.deviceId == computerId
         && reviewed.keys().hasAny(['peripheralScan'])
-        && (observation.status != 'NOT_DETECTED' || (observation.localId != null && reviewed.peripheralScan.status == 'COMPLETE'));
+        && (observation.status != 'NOT_DETECTED' || (observation.localId != null && reviewed.peripheralScan.status == 'COMPLETE'
+          && (!isMonitorType(type) || reviewed.peripheralScan.get('monitorDetection', false) == true)));
     }
 
     match /peripherals/{id} {
       allow get, list: if canReadComputers();
       allow create, update: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched()
-        && request.resource.data.keys().toSet().difference(['observation'].toSet())
+        && request.resource.data.keys().toSet().difference(['observation', 'monitor'].toSet())
           == ['name', 'type', 'manufacturer', 'model', 'inventoryNumber', 'placement'].toSet()
         && validPeripheralFields(request.resource.data) && validPeripheralPlacement(request.resource.data.placement)
         && validPeripheralObservation(request.resource.data, resource == null ? {} : resource.data);

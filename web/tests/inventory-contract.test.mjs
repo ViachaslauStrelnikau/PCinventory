@@ -13,6 +13,28 @@ import { ADD_PERIPHERAL, missingPeripherals, peripheralReviewChanges, peripheral
 
 const printer = { name: 'Printer', type: 'Принтер', manufacturer: 'Vendor', model: 'P100', inventoryNumber: '', localId: 'usb:111' };
 
+test('monitor specifications are optional and acceptance fills missing values without replacing manual values', () => {
+  const monitor = { ...printer, name: 'Monitor', type: 'Монитор',
+    monitor: { diagonalInches: 23.8, widthPx: 1920, heightPx: 1080 } };
+  const scan = device => ({ status: 'COMPLETE', devices: [device] });
+  const read = device => readReport({ ...pending, peripheralScan: scan(device) }).peripheralScan.devices[0];
+  assert.deepEqual(read(monitor), monitor);
+  const { monitor: specs, localId, ...fields } = monitor;
+  assert.equal(read({ ...fields, localId }).monitor, undefined);
+  assert.throws(() => read({ ...monitor, monitor: { ...specs, heightPx: null } }), /JSON Schema/);
+  assert.throws(() => read({ ...monitor, type: 'Принтер' }), /JSON Schema/);
+
+  const card = { ...fields, id: 'existing', placement: { kind: 'CONNECTED', computerId: pending.deviceId },
+    monitor: { diagonalInches: 24, widthPx: null, heightPx: null } };
+  const changes = decisions => peripheralReviewChanges(scan(monitor), [card], decisions, pending.reportId, pending.deviceId);
+  assert.deepEqual(changes(new Map([[0, ADD_PERIPHERAL]]))[0].monitor, specs);
+  assert.deepEqual(changes(new Map([[0, card.id]]))[0].monitor, { ...specs, diagonalInches: 24 });
+  const detected = { ...card, observation: { status: 'DETECTED', localId, reportId: pending.reportId } };
+  const empty = { status: 'COMPLETE', devices: [] };
+  assert.deepEqual(missingPeripherals(empty, [detected], new Map()), []);
+  assert.deepEqual(missingPeripherals({ ...empty, monitorDetection: true }, [detected], new Map()), [detected]);
+});
+
 test('reads a complete empty scan, a partial scan and a legacy report independently', () => {
   const partialScan = { status: 'PARTIAL', devices: [printer, { ...printer, localId: null }] };
   assert.equal(readReport(pending).peripheralScan, undefined);

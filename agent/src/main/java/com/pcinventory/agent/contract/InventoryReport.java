@@ -32,6 +32,8 @@ public final class InventoryReport {
     public static final class PeripheralScan {
         public static final int MAX_DEVICES = 12;
         public ScanStatus status;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public Boolean monitorDetection;
         public List<PeripheralObservation> devices;
     }
 
@@ -42,6 +44,14 @@ public final class InventoryReport {
         public String manufacturer;
         public String model;
         public String inventoryNumber;
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public MonitorSpecs monitor;
+    }
+
+    public static final class MonitorSpecs {
+        public Double diagonalInches;
+        public Integer widthPx;
+        public Integer heightPx;
     }
 
     public enum ScanStatus { COMPLETE, PARTIAL }

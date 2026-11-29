@@ -17,6 +17,9 @@
                 (input)="update(device.id, field.key, $event.target.value)">
             </label>
           }
+          @if (isMonitor(device.type)) {
+            <app-monitor-fields [specs]="device.monitor" (specsChange)="updateMonitor(device.id, $event)" />
+          }
           @if (existingIds().has(device.id) && device.placement.kind === 'CONNECTED') {
             <label>Подключено к ПК
               <select #destination (change)="move(device.id, destination.value)"

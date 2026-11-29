@@ -1,12 +1,14 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { peripheralTypes, type Peripheral } from '../core/contracts/peripheral';
+import { isMonitor, peripheralTypes, type MonitorSpecs, type Peripheral } from '../core/contracts/peripheral';
 import { InventoryData } from '../core/inventory-data';
 import { collator } from '../registry/registry-state';
+import { MonitorFields } from './monitor-fields';
 
 type Field = 'name' | 'type' | 'manufacturer' | 'model' | 'inventoryNumber';
 
 @Component({
   selector: 'app-connected-peripheral-editor',
+  imports: [MonitorFields],
   templateUrl: './connected-peripheral-editor.html',
 })
 export class ConnectedPeripheralEditor {
@@ -17,6 +19,7 @@ export class ConnectedPeripheralEditor {
   readonly devicesChange = output<Peripheral[]>();
   readonly confirming = signal<string | null>(null);
   readonly types = peripheralTypes;
+  readonly isMonitor = isMonitor;
   readonly fields: readonly { key: Field; label: string; max: number; required?: boolean }[] = [
     { key: 'name', label: 'Имя', max: 255, required: true },
     { key: 'type', label: 'Тип', max: 120, required: true },
@@ -42,6 +45,10 @@ export class ConnectedPeripheralEditor {
 
   update(id: string, key: Field, value: string): void {
     this.devicesChange.emit(this.devices().map(device => device.id === id ? { ...device, [key]: value } : device));
+  }
+
+  updateMonitor(id: string, monitor: MonitorSpecs): void {
+    this.devicesChange.emit(this.devices().map(device => device.id === id ? { ...device, monitor } : device));
   }
 
   move(id: string, computerId: string): void {

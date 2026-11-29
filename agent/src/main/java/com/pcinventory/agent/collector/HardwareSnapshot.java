@@ -76,6 +76,14 @@ public final class HardwareSnapshot {
         for (Disk disk : disks) {
             lines.add("Disk: " + disk.type + ", bus=" + disk.connection + ", bytes=" + disk.capacity);
         }
+        if (peripheralScan != null) {
+            for (com.pcinventory.agent.contract.InventoryReport.PeripheralObservation device : peripheralScan.devices) {
+                if (device.monitor != null) {
+                    lines.add("Monitor EDID: diagonal=" + device.monitor.diagonalInches
+                            + ", preferred=" + device.monitor.widthPx + "x" + device.monitor.heightPx);
+                }
+            }
+        }
         return lines;
     }
 

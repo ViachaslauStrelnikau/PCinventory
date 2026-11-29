@@ -26,6 +26,50 @@ class WindowsPeripheralSourceTest {
         assertNull(WindowsPeripheralSource.classify("SWD\\PRINTENUM\\ABC", null, "Printer", "", none));
         assertNull(WindowsPeripheralSource.classify("WSDPRINT\\MODEL\\ABC", null, "Printer", "", none));
         assertNull(WindowsPeripheralSource.classify("USB\\VID_1234\\CAM", "usbvideo", "Image", "Camera", none));
+        assertEquals(Kind.MONITOR, WindowsPeripheralSource.classify("DISPLAY\\DELA123\\001", null, "Monitor", "", none));
+        assertNull(WindowsPeripheralSource.classify("DISPLAY\\DEFAULT_MONITOR\\001", null, "Monitor", "", none));
+    }
+
+    @Test
+    void readsPhysicalSizeAndAdvertisedPreferredModeFromEdid() {
+        byte[] edid = new byte[128];
+        Arrays.fill(edid, 1, 7, (byte) 0xff);
+        edid[8] = 0x10;
+        edid[9] = (byte) 0xac;
+        edid[18] = 1;
+        edid[19] = 4;
+        edid[24] = 2;
+        edid[54] = 1;
+        edid[58] = (byte) 0xf0;
+        edid[59] = 0x70;
+        edid[61] = (byte) 0x80;
+        edid[66] = 0x55;
+        edid[67] = 0x50;
+        edid[68] = 0x21;
+        edid[75] = (byte) 0xfc;
+        System.arraycopy(new byte[]{'T', 'e', 's', 't', 10}, 0, edid, 77, 5);
+        sealEdid(edid);
+
+        MonitorEdid monitor = MonitorEdid.read(edid);
+        assertNotNull(monitor);
+        assertEquals("DEL", monitor.manufacturer);
+        assertEquals("Test", monitor.model);
+        assertEquals(27.0, monitor.specs.diagonalInches);
+        assertEquals(3840, monitor.specs.widthPx);
+        assertEquals(2160, monitor.specs.heightPx);
+
+        edid[24] = 0;
+        assertNull(MonitorEdid.read(edid));
+        sealEdid(edid);
+        assertNull(MonitorEdid.read(edid).specs);
+    }
+
+    private static void sealEdid(byte[] edid) {
+        int sum = 0;
+        for (int i = 0; i < 127; i++) {
+            sum += Byte.toUnsignedInt(edid[i]);
+        }
+        edid[127] = (byte) -sum;
     }
 
     @Test

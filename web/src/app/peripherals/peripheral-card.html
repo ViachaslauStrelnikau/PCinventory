@@ -12,6 +12,9 @@
         <label>Производитель<input name="manufacturer" [(ngModel)]="draft.manufacturer" maxlength="256"></label>
         <label>Модель<input name="model" [(ngModel)]="draft.model" maxlength="256"></label>
         <label>Инвентарный номер<input name="inventoryNumber" [(ngModel)]="draft.inventoryNumber" maxlength="256"></label>
+        @if (isMonitor(draft.type)) {
+          <app-monitor-fields [specs]="draft.monitor" (specsChange)="draft.monitor = $event" />
+        }
         <label>Здание *
           <select name="building" [ngModel]="draft.building" (ngModelChange)="changeLocation(draft, 'building', $event)" required>
             <option value="">Выберите здание</option>
@@ -81,6 +84,9 @@
       <div><dt>Инвентарный номер</dt><dd>{{ device.inventoryNumber || '—' }}</dd></div>
       <div><dt>Производитель</dt><dd>{{ device.manufacturer || '—' }}</dd></div>
       <div><dt>Модель</dt><dd>{{ device.model || '—' }}</dd></div>
+      @if (isMonitor(device.type)) {
+        <div><dt>Характеристики экрана</dt><dd>{{ monitorText(device.monitor) || '—' }}</dd></div>
+      }
       @if (device.placement.kind === 'CONNECTED') {
         <div><dt>Подключено к ПК</dt><dd><a [routerLink]="['/computers', device.placement.computerId]">{{ computerName(device.placement.computerId) }}</a></dd></div>
         @if (device.observation?.status === 'NOT_DETECTED') {

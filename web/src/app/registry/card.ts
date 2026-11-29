@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, inject, input, output, signal, type On
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { ComputerDocument } from '../core/contracts/inventory-types';
-import type { Peripheral } from '../core/contracts/peripheral';
+import { isMonitor, monitorFields, validMonitorSpecs, type Peripheral } from '../core/contracts/peripheral';
 import { InventoryData, editorEntry, messageFor, type Entry } from '../core/inventory-data';
 import { RecordEditor, manualEntry } from '../core/record-editor';
 import { RecordDetails } from '../core/record-details';
@@ -27,7 +27,8 @@ export class Card implements OnInit {
   previousPeripherals: Peripheral[] = [];
   readonly peripheralSaveDisabled = computed(() => {
     const devices = this.peripheralDraft();
-    return !!this.id() && (!devices || devices.some(device => !device.name.trim() || !device.type.trim()));
+    return !!this.id() && (!devices || devices.some(device => !device.name.trim() || !device.type.trim()
+      || isMonitor(device.type) && !validMonitorSpecs(device.monitor)));
   });
   readonly entry = computed(() => this.card() ? editorEntry(this.card()!) : null);
   readonly id = signal<string | null>(null);
@@ -107,9 +108,10 @@ export class Card implements OnInit {
     await this.perform(async () => {
       const card = this.card();
       if (card) {
-        const peripherals = this.peripheralDraft()!.map(device => ({ ...device,
+        const peripherals = this.peripheralDraft()!.map(({ monitor, ...device }) => ({ ...device,
           name: device.name.trim(), type: device.type.trim(), manufacturer: device.manufacturer.trim(),
           model: device.model.trim(), inventoryNumber: device.inventoryNumber.trim(),
+          ...monitorFields(device.type, monitor),
         }));
         await this.data.editCard(card, entry, this.previousPeripherals, peripherals);
         this.draft.set(null);

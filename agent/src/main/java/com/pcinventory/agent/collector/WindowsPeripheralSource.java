@@ -4,6 +4,8 @@ import com.pcinventory.agent.contract.InventoryReport.PeripheralObservation;
 import com.pcinventory.agent.contract.InventoryReport.PeripheralScan;
 import com.pcinventory.agent.contract.InventoryReport.ScanStatus;
 import com.sun.jna.Native;
+import com.sun.jna.platform.win32.Advapi32Util;
+import com.sun.jna.platform.win32.Win32Exception;
 import com.sun.jna.platform.win32.Cfgmgr32;
 import com.sun.jna.platform.win32.Cfgmgr32Util;
 import com.sun.jna.platform.win32.SetupApi;
@@ -26,6 +28,7 @@ import static com.sun.jna.platform.win32.Cfgmgr32Util.CM_Get_Device_ID;
 import static com.sun.jna.platform.win32.Cfgmgr32Util.CM_Get_DevNode_Registry_Property;
 import static com.sun.jna.platform.win32.WinBase.INVALID_HANDLE_VALUE;
 import static com.sun.jna.platform.win32.WinError.ERROR_NO_MORE_ITEMS;
+import static com.sun.jna.platform.win32.WinReg.HKEY_LOCAL_MACHINE;
 
 final class WindowsPeripheralSource {
     private WindowsPeripheralSource() {
@@ -65,6 +68,9 @@ final class WindowsPeripheralSource {
 
     private static Candidate candidate(int node) {
         String id = CM_Get_Device_ID(node).toUpperCase(Locale.ROOT);
+        if (isMonitorInstance(id)) {
+            return monitor(id, node);
+        }
         if (!id.startsWith("USB\\") && !id.startsWith("HID\\") && !isPrinterInstance(id)) return null;
         String service = property(node, CM_DRP_SERVICE);
         String deviceClass = property(node, CM_DRP_CLASS);
@@ -79,7 +85,23 @@ final class WindowsPeripheralSource {
                 isPrinterInstance(id) || kind != Kind.PRINTER);
     }
 
+    private static Candidate monitor(String id, int node) {
+        MonitorEdid edid = null;
+        try {
+            edid = MonitorEdid.read(Advapi32Util.registryGetBinaryValue(HKEY_LOCAL_MACHINE,
+                    "SYSTEM\\CurrentControlSet\\Enum\\" + id + "\\Device Parameters", "EDID"));
+        } catch (Win32Exception ignored) {
+            // The monitor is present even if its EDID is unavailable.
+        }
+        String name = edid == null ? null : edid.model;
+        if (name == null) name = property(node, CM_DRP_FRIENDLYNAME);
+        String manufacturer = edid == null ? null : edid.manufacturer;
+        if (manufacturer == null) manufacturer = property(node, CM_DRP_MFG);
+        return new Candidate(id, Kind.MONITOR, name, edid == null ? null : edid.model, manufacturer, true, edid);
+    }
+
     static Kind classify(String id, String service, String deviceClass, String name, String[] compatible) {
+        if (isMonitorInstance(id)) return Kind.MONITOR;
         if (isPrinterInstance(id) || id.startsWith("USB\\") && ("usbprint".equalsIgnoreCase(service)
                 || "Printer".equalsIgnoreCase(deviceClass) || Arrays.stream(compatible).anyMatch(value ->
                 value.toUpperCase(Locale.ROOT).startsWith("USB\\CLASS_07")))) return Kind.PRINTER;
@@ -91,6 +113,10 @@ final class WindowsPeripheralSource {
             return Kind.UPS;
         }
         return null;
+    }
+
+    private static boolean isMonitorInstance(String id) {
+        return id.startsWith("DISPLAY\\") && !id.startsWith("DISPLAY\\DEFAULT_MONITOR\\");
     }
 
     private static boolean isPrinterInstance(String id) {
@@ -138,6 +164,7 @@ final class WindowsPeripheralSource {
             byInstance.computeIfAbsent(candidate.instanceId, key -> new Device()).add(candidate);
         }
         PeripheralScan result = new PeripheralScan();
+        result.monitorDetection = true;
         result.status = complete && byInstance.size() <= PeripheralScan.MAX_DEVICES ? ScanStatus.COMPLETE : ScanStatus.PARTIAL;
         result.devices = new ArrayList<>();
         for (Map.Entry<String, Device> entry : byInstance.entrySet()) {
@@ -167,7 +194,7 @@ final class WindowsPeripheralSource {
         return value.substring(0, value.offsetByCodePoints(0, max)).trim();
     }
 
-    enum Kind { PRINTER, SCANNER, UPS }
+    enum Kind { PRINTER, SCANNER, UPS, MONITOR }
 
     static final class Candidate {
         final String instanceId;
@@ -176,14 +203,21 @@ final class WindowsPeripheralSource {
         final String description;
         final String manufacturer;
         final boolean specific;
+        final MonitorEdid edid;
 
         Candidate(String instanceId, Kind kind, String name, String description, String manufacturer, boolean specific) {
+            this(instanceId, kind, name, description, manufacturer, specific, null);
+        }
+
+        Candidate(String instanceId, Kind kind, String name, String description, String manufacturer,
+                boolean specific, MonitorEdid edid) {
             this.instanceId = instanceId;
             this.kind = kind;
             this.name = name;
             this.description = description;
             this.manufacturer = manufacturer;
             this.specific = specific;
+            this.edid = edid;
         }
     }
 
@@ -204,7 +238,9 @@ final class WindowsPeripheralSource {
         PeripheralObservation observation(String instanceId) {
             PeripheralObservation device = new PeripheralObservation();
             device.localId = anonymousId(instanceId);
-            device.type = printer && scanner ? "МФУ" : printer ? "Принтер" : scanner ? "Сканер" : "ИБП";
+            device.type = preferred.kind == Kind.MONITOR ? "Монитор"
+                    : printer && scanner ? "МФУ" : printer ? "Принтер" : scanner ? "Сканер" : "ИБП";
+            if (preferred.edid != null) device.monitor = preferred.edid.specs;
             device.model = preferred.specific ? field(preferred.description, 256) : "";
             device.manufacturer = preferred.specific ? field(preferred.manufacturer, 256) : "";
             String label = preferred.specific && preferred.name != null ? preferred.name : device.model;

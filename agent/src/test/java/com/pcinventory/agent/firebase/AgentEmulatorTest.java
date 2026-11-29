@@ -122,18 +122,35 @@ class AgentEmulatorTest {
         manual.manufacturer = "";
         manual.model = "";
         manual.inventoryNumber = "";
+        InventoryReport.PeripheralObservation monitor = new InventoryReport.PeripheralObservation();
+        monitor.localId = "pnp:test-monitor";
+        monitor.name = "Monitor";
+        monitor.type = "Монитор";
+        monitor.manufacturer = "DEL";
+        monitor.model = "Test";
+        monitor.inventoryNumber = "";
+        monitor.monitor = new InventoryReport.MonitorSpecs();
+        monitor.monitor.diagonalInches = 23.8;
+        monitor.monitor.widthPx = 1920;
+        monitor.monitor.heightPx = 1080;
         InventoryReport.PeripheralScan scan = new InventoryReport.PeripheralScan();
         scan.status = InventoryReport.ScanStatus.PARTIAL;
-        scan.devices = Arrays.asList(printer, manual);
+        scan.monitorDetection = true;
+        scan.devices = Arrays.asList(printer, manual, monitor);
         SubmissionDraft withPeripherals = new SubmissionDraft(report.deviceId, report.hardware, report.assignment, scan);
         assertEquals(SENT, client.submit(withPeripherals, email, password.toCharArray()));
         assertPending(withPeripherals, uid);
         JsonNode payload = getReport(withPeripherals).body.at("/fields/peripheralScan/mapValue/fields");
         assertEquals("PARTIAL", payload.at("/status/stringValue").asText());
+        assertTrue(payload.at("/monitorDetection/booleanValue").asBoolean());
         JsonNode rows = payload.at("/devices/arrayValue/values");
-        assertEquals(2, rows.size());
+        assertEquals(3, rows.size());
         assertEquals("00042", rows.at("/0/mapValue/fields/inventoryNumber/stringValue").asText());
         assertTrue(rows.at("/1/mapValue/fields/localId").has("nullValue"));
+        JsonNode monitorFields = rows.at("/2/mapValue/fields/monitor/mapValue/fields");
+        assertEquals(23.8, monitorFields.at("/diagonalInches/doubleValue").asDouble());
+        assertEquals(1920, monitorFields.at("/widthPx/integerValue").asInt());
+        assertEquals(1080, monitorFields.at("/heightPx/integerValue").asInt());
     }
 
     private static void setIntake(boolean open) throws IOException {

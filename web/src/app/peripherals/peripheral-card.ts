@@ -3,14 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { InventoryLocation } from '../../../../shared/location-directory.mjs';
 import type { AdapterMode } from '../core/contracts/inventory-types';
-import { networkModes, peripheralTypes, validPeripheralIpv4,
-  type Peripheral, type PeripheralFields } from '../core/contracts/peripheral';
+import { isMonitor, monitorFields, monitorText, networkModes, peripheralTypes, validMonitorSpecs, validPeripheralIpv4,
+  type MonitorSpecs, type Peripheral, type PeripheralFields } from '../core/contracts/peripheral';
+import { MonitorFields } from './monitor-fields';
 import { InventoryData, messageFor } from '../core/inventory-data';
 import { collator } from '../registry/registry-state';
 
 const emptyDraft = {
   name: '', type: '', manufacturer: '', model: '', inventoryNumber: '',
   building: '', floor: '', room: '', hostname: '', networkMode: 'UNKNOWN' as AdapterMode, ipv4: '',
+  monitor: undefined as MonitorSpecs | undefined,
 };
 
 export function standalonePlacementText(location: InventoryLocation): string {
@@ -20,7 +22,7 @@ export function standalonePlacementText(location: InventoryLocation): string {
 
 @Component({
   selector: 'app-peripheral-card',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, MonitorFields],
   templateUrl: './peripheral-card.html',
   styles: ':host { display: block; min-width: 0; }',
 })
@@ -41,6 +43,8 @@ export class PeripheralCard implements OnInit {
   readonly networkModes = networkModes;
   readonly networkOptions = Object.entries(networkModes);
   readonly validIpv4 = validPeripheralIpv4;
+  readonly isMonitor = isMonitor;
+  readonly monitorText = monitorText;
   readonly standalonePlacementText = standalonePlacementText;
   private previous: Peripheral | null = null;
 
@@ -68,6 +72,7 @@ export class PeripheralCard implements OnInit {
   ready(draft: typeof emptyDraft): boolean {
     const { name, type, building, floor, room, ipv4 } = draft;
     return !this.data.cardsLoading() && !!name.trim() && !!type.trim()
+      && (!isMonitor(type) || validMonitorSpecs(draft.monitor))
       && !!building && this.locationOptions('floor', draft).includes(floor)
       && (!room || this.locationOptions('room', draft).includes(room)) && validPeripheralIpv4(ipv4.trim());
   }
@@ -79,7 +84,7 @@ export class PeripheralCard implements OnInit {
     this.previous = row;
     if (row) {
       const { name, type, manufacturer, model, inventoryNumber, placement } = row;
-      Object.assign(draft, { name, type, manufacturer, model, inventoryNumber });
+      Object.assign(draft, { name, type, manufacturer, model, inventoryNumber, monitor: row.monitor });
       if (placement.kind === 'STANDALONE') Object.assign(draft, placement.location, {
         hostname: placement.hostname, networkMode: placement.networkMode, ipv4: placement.ipv4,
       });
@@ -101,6 +106,7 @@ export class PeripheralCard implements OnInit {
     const fields: PeripheralFields = {
       name: name.trim(), type: type.trim(), manufacturer: manufacturer.trim(), model: model.trim(),
       inventoryNumber: inventoryNumber.trim(),
+      ...monitorFields(type, draft.monitor),
       placement: { kind: 'STANDALONE', location: { building, floor, room },
         hostname: hostname.trim(), networkMode, ipv4: ipv4.trim() },
     };

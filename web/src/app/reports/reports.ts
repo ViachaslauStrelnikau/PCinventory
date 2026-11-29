@@ -6,6 +6,7 @@ import type { ComputerDocument, InventoryReport } from '../core/contracts/invent
 import { InventoryData, editorEntry, effective, isStale, messageFor, optionalFields, optionalKeys,
   type Entry, type OptionalField, type PeripheralReviewSnapshot } from '../core/inventory-data';
 import { ADD_PERIPHERAL, missingPeripherals, peripheralReviewError, peripheralReviewRows } from '../core/peripheral-review';
+import { monitorText } from '../core/contracts/peripheral';
 import { RecordEditor } from '../core/record-editor';
 import { entryRows, RecordDetails } from '../core/record-details';
 import { dateText, missing } from '../registry/registry-state';
@@ -35,6 +36,7 @@ export class Reports {
   readonly peripheralSnapshot = signal<PeripheralReviewSnapshot | null>(null);
   readonly peripheralChoices = signal<ReadonlyMap<number, string>>(new Map());
   readonly addPeripheral = ADD_PERIPHERAL;
+  readonly monitorText = monitorText;
   readonly peripheralRows = computed(() => {
     const scan = this.report()?.peripheralScan;
     return scan ? peripheralReviewRows(scan, this.peripheralSnapshot()?.cards ?? []) : [];

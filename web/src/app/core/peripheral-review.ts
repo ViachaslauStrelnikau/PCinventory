@@ -40,6 +40,7 @@ export function missingPeripherals(scan: PeripheralScan, cards: readonly Periphe
   const rows = peripheralReviewRows(scan, cards);
   const alreadySelected = new Set(decisions.values());
   return cards.filter(card => card.observation?.status === 'DETECTED' && card.observation.localId
+    && (scan.monitorDetection === true || card.type.trim().toLowerCase() !== 'монитор')
     && !alreadySelected.has(card.id) && !rows.some(row => row.exact.includes(card) || row.similar.includes(card)));
 }
 
@@ -54,7 +55,12 @@ export function peripheralReviewChanges(scan: PeripheralScan, cards: readonly Pe
     const { localId, ...fields } = scan.devices[index];
     const existing = cards.find(card => card.id === choice);
     const observation = { reportId, localId: localId ?? existing?.observation?.localId ?? null, status: 'DETECTED' as const };
-    return existing ? { ...existing, observation }
+    const monitor = existing && fields.monitor && existing.type.trim().toLowerCase() === fields.type.trim().toLowerCase() ? {
+      diagonalInches: existing.monitor?.diagonalInches ?? fields.monitor.diagonalInches,
+      widthPx: existing.monitor?.widthPx ?? fields.monitor.widthPx,
+      heightPx: existing.monitor?.heightPx ?? fields.monitor.heightPx,
+    } : existing?.monitor;
+    return existing ? { ...existing, ...(monitor ? { monitor } : {}), observation }
       : { ...fields, id: crypto.randomUUID(), placement: { kind: 'CONNECTED', computerId }, observation };
   });
   return [...changes, ...detected];
