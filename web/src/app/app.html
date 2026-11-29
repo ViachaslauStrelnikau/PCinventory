@@ -4,6 +4,7 @@
       <a class="brand" routerLink="/computers">Computer Inventory</a>
       <nav aria-label="Разделы">
         <a routerLink="/computers" routerLinkActive="selected" ariaCurrentWhenActive="page"><span aria-hidden="true" class="nav-mark monitor"></span>Компьютеры</a>
+        <a routerLink="/peripherals" routerLinkActive="selected" ariaCurrentWhenActive="page"><span aria-hidden="true" class="nav-mark peripheral"></span>Периферия</a>
         @if (data.admin()) {
           <a routerLink="/reports" routerLinkActive="selected" ariaCurrentWhenActive="page"><span aria-hidden="true" class="nav-mark document"></span>Входящие отчёты
             @if (data.pendingCount() > 0) { <span class="nav-count">{{ data.pendingCount() }}</span> }

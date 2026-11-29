@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { InventoryData } from '../core/inventory-data';
 import type { ComputerDocument, ContractTimestamp, DeviceType, Disk, Hardware, WarningCode } from '../core/contracts/inventory-types';
 import type { InventoryLocation } from '../../../../shared/location-directory.mjs';
+import type { Peripheral } from '../core/contracts/peripheral';
 
 export const deviceTypeLabels: Readonly<Record<DeviceType, string>> = {
   TABLET: 'Планшет',
@@ -114,8 +115,13 @@ export function setLocationTreeOpen(tree: HTMLElement, open: boolean): void {
   for (const branch of tree.querySelectorAll<HTMLDetailsElement>('details')) branch.open = open;
 }
 
-export function locationTree(cards: readonly ComputerDocument[], locations: readonly InventoryLocation[]) {
+export function locationTree(cards: readonly ComputerDocument[], locations: readonly InventoryLocation[],
+    peripherals: readonly Peripheral[] = []) {
   const buildings = new Map<string, Map<string, Map<string, ComputerDocument[]>>>();
+  const devices = new Map<string, Peripheral[]>();
+  const locationKey = (building: string, floor: string, room: string) => JSON.stringify([building, floor, room]);
+  const peripheralsAt = (building: string, floor: string, room: string) =>
+    (devices.get(locationKey(building, floor, room)) ?? []).sort((a, b) => collator.compare(a.name, b.name));
   function add({ building, floor, room }: InventoryLocation, card?: ComputerDocument): void {
     if (!buildings.has(building)) buildings.set(building, new Map());
     const floors = buildings.get(building)!;
@@ -128,14 +134,24 @@ export function locationTree(cards: readonly ComputerDocument[], locations: read
   }
   for (const location of locations) add(location);
   for (const card of cards) add(card, card);
+  for (const peripheral of peripherals) {
+    if (peripheral.placement.kind !== 'STANDALONE') continue;
+    const { location } = peripheral.placement;
+    add(location);
+    const key = locationKey(location.building, location.floor, location.room);
+    if (!devices.has(key)) devices.set(key, []);
+    devices.get(key)!.push(peripheral);
+  }
   const sorted = <T>(values: Map<string, T>) => [...values].sort(([a], [b]) => collator.compare(a, b));
   return sorted(buildings).map(([name, floors]) => ({
     name,
     count: cards.filter(card => card.building === name).length,
     floors: sorted(floors).map(([floor, rooms]) => ({
       name: floor, count: [...rooms.values()].reduce((total, cards) => total + cards.length, 0),
-      rooms: sorted(rooms).map(([name, cards]) => ({
-        name, count: cards.length, cards: cards.sort((a, b) => collator.compare(a.hostname, b.hostname)),
+      peripherals: peripheralsAt(name, floor, ''),
+      rooms: sorted(rooms).map(([room, cards]) => ({
+        name: room, count: cards.length, cards: cards.sort((a, b) => collator.compare(a.hostname, b.hostname)),
+        peripherals: peripheralsAt(name, floor, room),
       })),
     })),
   }));
@@ -185,11 +201,14 @@ export class RegistryState {
         && (end === null || (scanned !== null && scanned < end));
     });
   });
-  readonly tree = computed(() => {
+  treeFor(peripherals: readonly Peripheral[]) {
     const terms = this.locationTerms();
     const locations = this.data.locations();
-    return locationTree(this.filteredWithoutPlace(), terms.length ? locations.filter(location => matchesLocationSearch(location, terms)) : locations);
-  });
+    return locationTree(this.filteredWithoutPlace(),
+      terms.length ? locations.filter(location => matchesLocationSearch(location, terms)) : locations,
+      terms.length ? peripherals.filter(item => item.placement.kind === 'STANDALONE'
+        && matchesLocationSearch(item.placement.location, terms)) : peripherals);
+  }
   readonly filtered = computed(() => {
     const place = this.place();
     const { column, ascending } = this.sort();

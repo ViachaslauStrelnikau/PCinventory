@@ -5,9 +5,10 @@ import type { ComputerDocument } from '../core/contracts/inventory-types';
 import { InventoryData, editorEntry, messageFor, type Entry } from '../core/inventory-data';
 import { RecordEditor, manualEntry } from '../core/record-editor';
 import { RecordDetails } from '../core/record-details';
+import { ConnectedPeripherals } from '../peripherals/connected-peripherals';
 import { dateText, stateLabels } from './registry-state';
 
-@Component({ selector: 'app-computer-card', imports: [RouterLink, RecordEditor, RecordDetails], templateUrl: './card.html' })
+@Component({ selector: 'app-computer-card', imports: [RouterLink, RecordEditor, RecordDetails, ConnectedPeripherals], templateUrl: './card.html' })
 export class Card implements OnInit {
   readonly data = inject(InventoryData);
   private readonly router = inject(Router);

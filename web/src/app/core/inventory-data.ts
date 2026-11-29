@@ -306,9 +306,10 @@ export class InventoryData {
     return listLocations(this.connection().db);
   }
 
-  async loadPeripherals(): Promise<Peripheral[]> {
+  async loadPeripherals(computerId?: string): Promise<Peripheral[]> {
     const { db } = this.connection();
-    const result = await getDocs(collection(db, 'peripherals'));
+    const ref = collection(db, 'peripherals');
+    const result = await getDocs(computerId ? query(ref, where('placement.computerId', '==', computerId)) : ref);
     return result.docs.map(item => ({ ...item.data(), id: item.id }) as Peripheral);
   }
 

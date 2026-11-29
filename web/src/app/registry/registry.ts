@@ -2,7 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { InventoryData } from '../core/inventory-data';
+import { InventoryData, messageFor } from '../core/inventory-data';
+import type { Peripheral } from '../core/contracts/peripheral';
 import { RegistryState, collator, columns, computerModelText, deviceTypeText, filters, missing, setLocationTreeOpen,
   type Place } from './registry-state';
 import { Card } from './card';
@@ -18,6 +19,10 @@ export class Registry {
   readonly desktop = signal(this.desktopViewport.matches);
   readonly selectedId = signal<string | null>(null);
   readonly embeddedCard = viewChild(Card);
+  private readonly peripherals = signal<Peripheral[]>([]);
+  readonly peripheralsLoading = signal(false);
+  readonly peripheralsError = signal('');
+  readonly tree = computed(() => this.state.treeFor(this.peripherals()));
   readonly embeddedCardIds = computed(() => {
     const id = this.selectedId();
     return this.desktop() && id ? [id] : [];
@@ -43,11 +48,12 @@ export class Registry {
     this.desktopViewport.addEventListener('change', resize);
     inject(DestroyRef).onDestroy(() => this.desktopViewport.removeEventListener('change', resize));
     if (!this.data.cardsLoaded()) void this.data.refreshCards();
+    void this.refreshPeripherals();
     afterRenderEffect({
       earlyRead: () => {
         const branches = new Set<HTMLDetailsElement>();
         const tree = this.treeNodes()?.nativeElement;
-        if (!tree || !this.state.locationSearch().trim() || !this.state.tree().length) return branches;
+        if (!tree || !this.state.locationSearch().trim() || !this.tree().length) return branches;
 
         for (const mark of tree.querySelectorAll('mark')) {
           const node = mark.closest('summary')?.parentElement ?? mark;
@@ -79,7 +85,21 @@ export class Registry {
   refresh(): void {
     const card = this.embeddedCard();
     void this.data.refreshCards();
+    void this.refreshPeripherals();
     if (card && !card.draft() && !card.busy()) void card.load();
+  }
+
+  private async refreshPeripherals(): Promise<void> {
+    this.peripheralsLoading.set(true);
+    this.peripheralsError.set('');
+    try {
+      this.peripherals.set(await this.data.loadPeripherals());
+    } catch (error) {
+      this.peripherals.set([]);
+      this.peripheralsError.set(messageFor(error));
+    } finally {
+      this.peripheralsLoading.set(false);
+    }
   }
 
   toggleColumn(key: string): void {

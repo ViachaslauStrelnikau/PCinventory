@@ -1,7 +1,7 @@
 <header class="page-heading">
   <div><h1>Реестр компьютеров</h1><p>Найдено ПК: {{ state.filtered().length }}</p></div>
   <div class="actions">
-    <button type="button" (click)="refresh()" [disabled]="data.cardsLoading() || embeddedCard()?.loading()">Обновить</button>
+    <button type="button" (click)="refresh()" [disabled]="data.cardsLoading() || peripheralsLoading() || embeddedCard()?.loading()">Обновить</button>
     @if (data.admin()) { <a class="button" routerLink="/computers/new">Добавить ПК</a> }
     <button type="button" class="primary" (click)="download()" [class.is-spinning]="exporting()" [disabled]="!state.filtered().length || exporting()">
       {{ exporting() ? 'Подготовка…' : 'Экспорт в Excel' }}
@@ -50,12 +50,14 @@
     <input class="location-search" type="search" aria-label="Поиск по расположению" placeholder="Здание, этаж, кабинет"
       [ngModel]="state.locationSearch()" (ngModelChange)="state.searchLocations($event); selectedId.set(null)">
     <div class="location-tree-actions">
-      <button type="button" aria-controls="registry-location-tree" [disabled]="!state.tree().length"
+      <button type="button" aria-controls="registry-location-tree" [disabled]="!tree().length"
         (click)="setTreeOpen(treeNodes, true)">Развернуть все</button>
-      <button type="button" aria-controls="registry-location-tree" [disabled]="!state.tree().length"
+      <button type="button" aria-controls="registry-location-tree" [disabled]="!tree().length"
         (click)="setTreeOpen(treeNodes, false)">Свернуть все</button>
     </div>
     @if (data.locationsError()) { <p class="muted" role="status">{{ data.locationsError() }}</p> }
+    @if (peripheralsLoading()) { <p class="muted is-spinning" role="status">Загрузка периферии…</p> }
+    @if (peripheralsError()) { <p class="danger-text" role="alert">{{ peripheralsError() }}</p> }
     <button type="button" class="tree-button" [class.selected]="!state.place()" (click)="selectPlace(null)">
       <span class="tree-label"><span class="tree-icon tree-icon-building" aria-hidden="true"></span>Все здания</span>
       <span>{{ state.filteredWithoutPlace().length }}</span>
@@ -74,8 +76,14 @@
         </span>
       </span>
     </ng-template>
+    <ng-template #peripheralLink let-device>
+      <a class="record-link tree-button tree-indent" routerLink="/peripherals" [queryParams]="{device: device.id}">
+        <span class="tree-label"><span class="tree-icon tree-icon-peripheral" aria-hidden="true"></span>
+          <span class="tree-label-text">{{ device.name }}</span></span>
+      </a>
+    </ng-template>
     <div id="registry-location-tree" #treeNodes>
-      @for (building of state.tree(); track building.name) {
+      @for (building of tree(); track building.name) {
         <details #buildingNode>
           <summary>
             <button type="button" class="tree-button" [class.selected]="state.place()?.building === building.name && !state.place()?.floor"
@@ -96,7 +104,7 @@
               @for (room of floor.rooms; track room.name) {
                 @let place = { building: building.name, floor: floor.name, room: room.name };
                 @let selected = state.place()?.building === place.building && state.place()?.floor === place.floor && state.place()?.room === place.room;
-                @if (room.cards.length) {
+                @if (room.cards.length || room.peripherals.length) {
                   <details #roomNode class="tree-indent">
                     <summary>
                       <button type="button" class="tree-button" [class.selected]="selected"
@@ -122,6 +130,9 @@
                         </a>
                       }
                     }
+                    @for (device of room.peripherals; track device.id) {
+                      <ng-container *ngTemplateOutlet="peripheralLink; context: { $implicit: device }" />
+                    }
                   </details>
                 } @else {
                   <button type="button" class="tree-button tree-indent" [class.selected]="selected"
@@ -130,6 +141,9 @@
                     <span>{{ room.count }}</span>
                   </button>
                 }
+              }
+              @for (device of floor.peripherals; track device.id) {
+                <ng-container *ngTemplateOutlet="peripheralLink; context: { $implicit: device }" />
               }
             </details>
           }

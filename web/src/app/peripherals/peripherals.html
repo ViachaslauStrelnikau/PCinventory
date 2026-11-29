@@ -1,0 +1,135 @@
+<header class="page-heading">
+  <div><h1>Периферийные устройства</h1><p>Найдено устройств: {{ rows().length }}</p></div>
+  <div class="actions">
+    <button type="button" (click)="refresh()" [disabled]="loading() || editing() || busy()">Обновить</button>
+    @if (data.admin()) {
+      <button type="button" class="primary" (click)="edit(null)" [disabled]="busy()">Добавить устройство</button>
+    }
+  </div>
+</header>
+@if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+@if (editing()) {
+  <form class="panel editor peripheral-editor" (ngSubmit)="save()" #form="ngForm">
+    <fieldset [disabled]="busy()">
+      <h2>Карточка периферийного устройства</h2>
+      <div class="form-grid">
+        <label>Имя *<input name="name" [(ngModel)]="draft.name" maxlength="255" required></label>
+        <label>Тип *<input name="type" list="peripheral-types" [(ngModel)]="draft.type" maxlength="120" required></label>
+        <datalist id="peripheral-types">
+          @for (type of types; track type) { <option [value]="type"></option> }
+        </datalist>
+        <label>Производитель<input name="manufacturer" [(ngModel)]="draft.manufacturer" maxlength="256"></label>
+        <label>Модель<input name="model" [(ngModel)]="draft.model" maxlength="256"></label>
+        <label>Инвентарный номер<input name="inventoryNumber" [(ngModel)]="draft.inventoryNumber" maxlength="256"></label>
+        <label>Размещение
+          <select name="kind" [(ngModel)]="draft.kind">
+            <option value="STANDALONE">Отдельностоящее устройство</option>
+            <option value="CONNECTED">Подключено к компьютеру</option>
+          </select>
+        </label>
+        @if (draft.kind === 'CONNECTED') {
+          <label class="wide">Компьютер *
+            <select name="computer" [(ngModel)]="draft.computerId" required>
+              <option value="">Выберите ПК</option>
+              @for (computer of computers(); track computer.deviceId) {
+                <option [value]="computer.deviceId">{{ computer.hostname }} · {{ computer.building }} / {{ computer.floor }} / {{ computer.room }}</option>
+              }
+            </select>
+          </label>
+        } @else {
+          <label>Здание *
+            <select name="building" [ngModel]="draft.building" (ngModelChange)="changeLocation('building', $event)" required>
+              <option value="">Выберите здание</option>
+              @for (value of locationOptions('building'); track value) { <option [value]="value">{{ value }}</option> }
+            </select>
+          </label>
+          <label>Этаж *
+            <select name="floor" [ngModel]="draft.floor" (ngModelChange)="changeLocation('floor', $event)" [disabled]="!draft.building" required>
+              <option value="">Выберите этаж</option>
+              @for (value of locationOptions('floor'); track value) { <option [value]="value">{{ value }}</option> }
+            </select>
+          </label>
+          <label>Кабинет
+            <select name="room" [(ngModel)]="draft.room" [disabled]="!draft.floor">
+              <option value="">Без кабинета</option>
+              @for (value of locationOptions('room'); track value) { <option [value]="value">{{ value }}</option> }
+            </select>
+          </label>
+          <label>Сетевое имя<input name="hostname" [(ngModel)]="draft.hostname" maxlength="255"></label>
+          <label>Режим IPv4
+            <select name="mode" [(ngModel)]="draft.networkMode">
+              @for (option of networkOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+            </select>
+          </label>
+          <label>IPv4<input name="ipv4" [(ngModel)]="draft.ipv4" maxlength="15" placeholder="192.0.2.10"></label>
+          @if (!validIpv4(draft.ipv4.trim())) { <p class="wide danger-text" role="status">Проверьте формат IPv4-адреса.</p> }
+        }
+        @if (data.cardsLoading()) { <p class="wide is-spinning muted" role="status">Загрузка компьютеров и справочника…</p> }
+        @if (data.cardsError() || data.locationsError()) {
+          <div class="wide actions"><span class="danger-text">{{ data.cardsError() || data.locationsError() }}</span>
+            <button type="button" (click)="data.refreshCards()">Повторить загрузку</button></div>
+        } @else if (!data.cardsLoading() && draft.kind === 'STANDALONE' && !locationOptions('building').length) {
+          <a class="wide" routerLink="/directories">Добавить расположение в справочник</a>
+        }
+      </div>
+      <div class="actions editor-actions">
+        <button type="submit" class="primary" [class.is-spinning]="busy()" [disabled]="!form.valid || !ready() || loading() || busy()">
+          {{ busy() ? 'Сохранение…' : 'Сохранить' }}
+        </button>
+        <button type="button" (click)="editing.set(false)">Отмена</button>
+      </div>
+    </fieldset>
+  </form>
+} @else if (selected(); as device) {
+  <section class="panel section">
+    <div class="inline-heading">
+      <h2>{{ device.name }}</h2>
+      <div class="actions">
+        @if (data.admin()) { <button type="button" (click)="edit(device)">Редактировать</button> }
+        <a class="button" routerLink="/peripherals">К списку устройств</a>
+      </div>
+    </div>
+    <dl class="record-details">
+      <div><dt>Тип</dt><dd>{{ device.type }}</dd></div>
+      <div><dt>Инвентарный номер</dt><dd>{{ device.inventoryNumber || '—' }}</dd></div>
+      <div><dt>Производитель</dt><dd>{{ device.manufacturer || '—' }}</dd></div>
+      <div><dt>Модель</dt><dd>{{ device.model || '—' }}</dd></div>
+      @if (device.placement.kind === 'CONNECTED') {
+        <div><dt>Подключено к ПК</dt><dd><a [routerLink]="['/computers', device.placement.computerId]">{{ computerName(device.placement.computerId) }}</a></dd></div>
+      } @else {
+        <div><dt>Расположение</dt><dd>{{ placementText(device) }}</dd></div>
+        <div><dt>Кабинет</dt><dd>{{ device.placement.location.room || 'Без кабинета' }}</dd></div>
+        <div><dt>Сетевое имя</dt><dd>{{ device.placement.hostname || '—' }}</dd></div>
+        <div><dt>Режим IPv4</dt><dd>{{ networkModes[device.placement.networkMode] }}</dd></div>
+        <div><dt>IPv4</dt><dd>{{ device.placement.ipv4 || '—' }}</dd></div>
+      }
+    </dl>
+  </section>
+} @else if (selectedId() && !loading() && !error()) {
+  <p class="panel empty">Устройство не найдено. <a routerLink="/peripherals">К списку устройств</a></p>
+}
+<section class="panel table-panel" aria-label="Список периферийных устройств">
+  <div class="table-top peripheral-search">
+    <input type="search" aria-label="Поиск устройств" placeholder="Имя, тип, модель, инвентарный номер или IP"
+      [ngModel]="text()" (ngModelChange)="text.set($event)">
+  </div>
+  @if (loading()) { <p class="empty is-spinning" role="status">Загрузка периферии…</p> }
+  @else if (!error() && !rows().length) { <p class="empty">Устройства не найдены.</p> }
+  @else if (rows().length) {
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Имя</th><th scope="col">Тип</th><th scope="col">Производитель и модель</th>
+          <th scope="col">Инв. №</th><th scope="col">Расположение / ПК</th></tr></thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr><td><a class="record-link" routerLink="/peripherals" [queryParams]="{device: row.id}" (click)="editing.set(false)">{{ row.name }}</a></td>
+              <td>{{ row.type }}</td><td>{{ row.manufacturer && row.model ? row.manufacturer + ' · ' + row.model : row.manufacturer || row.model || '—' }}</td>
+              <td>{{ row.inventoryNumber || '—' }}</td><td>{{ placementText(row) }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

@@ -18,6 +18,8 @@ export const routes: Routes = [
     loadComponent: () => import('./registry/card').then(module => module.Card) },
   { path: 'computers/:id', title: 'Карточка ПК · Computer Inventory', canActivate: [signedIn],
     loadComponent: () => import('./registry/card').then(module => module.Card) },
+  { path: 'peripherals', title: 'Периферийные устройства · Computer Inventory', canActivate: [signedIn],
+    loadComponent: () => import('./peripherals/peripherals').then(module => module.Peripherals) },
   { path: 'reports', title: 'Входящие отчёты · Computer Inventory', canActivate: [admin],
     loadComponent: () => import('./reports/reports').then(module => module.Reports) },
   { path: 'statistics', title: 'Статистика · Computer Inventory', canActivate: [signedIn],
