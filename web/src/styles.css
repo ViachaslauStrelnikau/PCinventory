@@ -283,6 +283,11 @@ tbody tr:hover { background: #f8faff; }
 .editor-group > .form-grid, .editor-group > button { margin-top: .65rem; }
 .item-edit { margin-top: .7rem; padding: .7rem; border-radius: 6px; background: var(--soft); }
 .item-edit .inline-heading { margin-bottom: .55rem; }
+.connected-device-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+.connected-device-row > details, .connected-device-remove { grid-area: 1 / 1; }
+.connected-device-row summary { margin-inline-end: 6.5rem; padding-block: .47rem; overflow-wrap: anywhere; }
+.connected-device-row .form-grid { margin-top: .55rem; }
+.connected-device-remove { justify-self: end; align-self: start; }
 .editor-actions { margin-top: .95rem; }
 .technical-meta[open] > summary { margin-bottom: .45rem; }
 .danger-box { border-color: #ecc5c9; }
