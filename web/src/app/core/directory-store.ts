@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocs, limit, query, runTransaction, serverT
 import type { Firestore, Transaction } from 'firebase/firestore/lite';
 import { locationFields, locationId, locationParents, validDirectoryLocation,
   type InventoryLocation } from '../../../../shared/location-directory.mjs';
+import type { PeripheralPlacement } from './contracts/peripheral';
 
 export type DirectoryCommand = { action: 'create'; path: InventoryLocation }
   | { action: 'delete'; path: InventoryLocation }
@@ -19,7 +20,7 @@ function under(value: InventoryLocation, path: InventoryLocation): boolean {
     && (!path.room || value.room === path.room);
 }
 
-function directoryVersion(db: Firestore) {
+export function directoryVersion(db: Firestore) {
   return doc(db, 'settings', 'locationVersion');
 }
 
@@ -103,8 +104,14 @@ export async function changeDirectory(db: Firestore, command: DirectoryCommand):
   const versionRef = directoryVersion(db);
   // A version read before the queries lets the transaction detect concurrent changes to their results.
   const version: Timestamp | undefined = (await getDoc(versionRef)).get('updatedAt');
-  const [{ entries, aliases }, cardDocs] = await Promise.all([readDirectory(db), getDocs(collection(db, 'computers'))]);
+  const [{ entries, aliases }, cardDocs, peripheralDocs] = await Promise.all([
+    readDirectory(db), getDocs(collection(db, 'computers')), getDocs(collection(db, 'peripherals')),
+  ]);
   const resolve = resolver(entries, aliases);
+  const standalone = peripheralDocs.docs.flatMap(item => {
+    const placement = item.get('placement') as PeripheralPlacement;
+    return placement?.kind === 'STANDALONE' ? [{ ref: item.ref, placement }] : [];
+  });
   const storedLocations = cardDocs.docs.map(card => card.data()).filter(validDirectoryLocation);
   const savedPaths = new Set(storedLocations.map(key));
   const cardLocations = storedLocations.map(resolve);
@@ -126,7 +133,8 @@ export async function changeDirectory(db: Firestore, command: DirectoryCommand):
   } else {
     if (!keys.has(key(path))) throw new Error('location-missing');
     if (action === 'delete') {
-      if (cardLocations.some(location => under(location, path))) throw new Error('location-in-use');
+      if (cardLocations.some(location => under(location, path))
+          || standalone.some(item => under(item.placement.location, path))) throw new Error('location-in-use');
       if (entries.some(item => key(path) !== key(item.location) && under(item.location, path))) {
         throw new Error('location-has-children');
       }
@@ -145,6 +153,11 @@ export async function changeDirectory(db: Firestore, command: DirectoryCommand):
       const destination = { ...path, [level]: command.name };
       if (!validDirectoryLocation(destination) || !command.name) throw new Error('invalid-location');
       if (keys.has(key(destination))) throw new Error('location-exists');
+      for (const { ref, placement } of standalone.filter(item => under(item.placement.location, path))) {
+        writes.push(transaction => transaction.update(ref, {
+          placement: { ...placement, location: { ...placement.location, [level]: command.name } },
+        }));
+      }
       const sources = new Map(entries.filter(item => under(item.location, path)).map(item => [key(item.location), item]));
       for (const location of cardLocations.filter(item => under(item, path))) {
         if (!sources.has(key(location))) sources.set(key(location), { id: await locationId(location), location });

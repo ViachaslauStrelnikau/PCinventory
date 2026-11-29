@@ -40,6 +40,33 @@ function emulatorPort(variable) {
   return Number(match[1]);
 }
 
+test('peripheral cards are writable only by an administrator and require a valid placement', async () => {
+  const user = env.authenticatedContext(userId).firestore();
+  const id = '1d0297df-df70-4d83-8cf7-c32eec40972f';
+  const path = 'peripherals/' + id;
+  const base = { name: 'SW-01', type: 'Коммутатор', manufacturer: '', model: '', inventoryNumber: '00001' };
+  const placement = { kind: 'STANDALONE', location: { building: 'Корпус А', floor: '02', room: '' },
+    hostname: 'sw-01', networkMode: 'DHCP', ipv4: '192.0.2.10' };
+  const save = (db, value) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, path), { ...base, placement: value });
+    batch.set(doc(db, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertSucceeds(save(admin, placement));
+  await assertSucceeds(getDocFromServer(doc(user, path)));
+  await assertFails(getDocFromServer(doc(collector, path)));
+  await assertFails(save(user, placement));
+  await assertFails(save(admin, { ...placement, ipv4: '192.0.2.999' }));
+  await assertFails(save(admin, { ...placement, location: { ...placement.location, floor: '' } }));
+  const connected = { kind: 'CONNECTED', computerId: deviceId };
+  await assertFails(save(admin, connected));
+  await submit();
+  await accept(firstId, true);
+  await assertSucceeds(save(admin, connected));
+  await assertFails(save(admin, { ...connected, ipv4: '' }));
+});
+
 before(async () => {
   setLogLevel('silent');
   const port = emulatorPort('FIRESTORE_EMULATOR_HOST');

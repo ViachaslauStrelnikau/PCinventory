@@ -3,13 +3,14 @@ import { initializeApp } from 'firebase/app';
 import { EmailAuthProvider, connectAuthEmulator, initializeAuth, inMemoryPersistence, reauthenticateWithCredential,
   createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut, updatePassword } from 'firebase/auth';
 import type { Auth } from 'firebase/auth';
-import { Timestamp, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore,
+import { Timestamp, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, query, where,
   runTransaction, serverTimestamp, setDoc } from 'firebase/firestore/lite';
 import type { DocumentData, Firestore } from 'firebase/firestore/lite';
 import type { InventoryLocation } from '../../../../shared/location-directory.mjs';
-import { changeDirectory, indexLocation, listLocations, loadDirectory, resolveCardLocation, touchDirectory, type DirectoryCommand } from './directory-store';
+import { changeDirectory, directoryVersion, indexLocation, listLocations, loadDirectory, resolveCardLocation, touchDirectory, type DirectoryCommand } from './directory-store';
 import { readComputer, readReport } from './contracts/inventory-contract';
 import type { Assignment, ComputerDocument, ContractTimestamp, Hardware, InventoryReport } from './contracts/inventory-types';
+import type { Peripheral, PeripheralFields } from './contracts/peripheral';
 import { meetsPasswordPolicy, passwordHint } from './password-policy';
 import { firebaseOptions, localFirebase, localFirestoreHost, localFirestorePort } from './firebase-environment';
 
@@ -305,6 +306,42 @@ export class InventoryData {
     return listLocations(this.connection().db);
   }
 
+  async loadPeripherals(): Promise<Peripheral[]> {
+    const { db } = this.connection();
+    const result = await getDocs(collection(db, 'peripherals'));
+    return result.docs.map(item => ({ ...item.data(), id: item.id }) as Peripheral);
+  }
+
+  async savePeripheral(fields: PeripheralFields, previous: Peripheral | null): Promise<string> {
+    const { db } = this.adminConnection();
+    const id = previous?.id ?? crypto.randomUUID();
+    const ref = doc(db, 'peripherals', id);
+    const versionRef = directoryVersion(db);
+    const { placement } = fields;
+    const version = placement.kind === 'STANDALONE' ? (await getDoc(versionRef)).get('updatedAt') : undefined;
+    if (placement.kind === 'STANDALONE') {
+      const { building, floor, room } = placement.location;
+      const locations = await listLocations(db);
+      if (!locations.some(location => location.building === building && location.floor === floor
+          && (!room || location.room === room))) {
+        throw new InventoryError('Расположение изменилось. Выберите здание, этаж и кабинет из справочника.');
+      }
+    }
+    await runTransaction(db, async transaction => {
+      const current = (await transaction.get(ref)).data();
+      sameVersion(current ? { ...current, id } : null, previous);
+      if (placement.kind === 'STANDALONE') {
+        sameVersion(decode((await transaction.get(versionRef)).get('updatedAt')), decode(version));
+      } else {
+        const computer = await transaction.get(doc(db, 'computers', placement.computerId));
+        if (!computer.exists()) throw new InventoryError('Компьютер больше не существует. Выберите другой ПК.');
+      }
+      touchDirectory(transaction, db);
+      transaction.set(ref, { ...fields });
+    });
+    return id;
+  }
+
   async refreshCards(): Promise<void> {
     const { db } = this.connection();
     const request = ++this.cardsRequest;
@@ -422,7 +459,12 @@ export class InventoryData {
   async purge(seen: ComputerDocument): Promise<void> {
     const { db } = this.adminConnection();
     const ref = doc(db, 'computers', seen.deviceId);
+    const versionRef = directoryVersion(db);
+    const version = (await getDoc(versionRef)).get('updatedAt');
+    const linked = await getDocs(query(collection(db, 'peripherals'), where('placement.computerId', '==', seen.deviceId), limit(1)));
+    if (!linked.empty) throw new InventoryError('У ПК есть подключённая периферия. Сначала измените привязку устройств.');
     await runTransaction(db, async transaction => {
+      sameVersion(decode((await transaction.get(versionRef)).get('updatedAt')), decode(version));
       sameVersion(decode((await transaction.get(ref)).data()), this.originalCards.get(seen) ?? seen);
       if (seen.status !== 'RETIRED') throw new InventoryError('Сначала архивируйте карточку.');
       transaction.delete(ref);

@@ -7,7 +7,7 @@ function equalFields(left, right) {
     && keys.every(key => Object.hasOwn(right, key) && equalFields(left[key], right[key]));
 }
 
-const collections = ['computers', 'inventoryReports', 'locations', 'locationRenames'];
+const collections = ['computers', 'inventoryReports', 'locations', 'locationRenames', 'peripherals'];
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 const backupFormat = 'pcinventory-firestore-v1';
 const maxCommitBytes = 8 * 1024 * 1024;
@@ -128,11 +128,11 @@ export async function decodeBackup(content) {
   }
   if (payload.format !== backupFormat || !validProjectId(payload.sourceProject)
       || !timestampPattern.test(payload.readTime ?? '') || !isMap(payload.inventory)
-      || Object.keys(payload.inventory).length !== collections.length) {
+      || Object.keys(payload.inventory).some(name => !collections.includes(name))) {
     throw new Error('Неизвестный формат резервной копии.');
   }
   for (const name of collections) {
-    const rows = payload.inventory[name];
+    const rows = name === 'peripherals' && !Object.hasOwn(payload.inventory, name) ? [] : payload.inventory[name];
     const seen = new Set();
     if (!Array.isArray(rows)) throw new Error('В копии отсутствует коллекция ' + name + '.');
     for (const row of rows) {
@@ -142,7 +142,7 @@ export async function decodeBackup(content) {
       seen.add(row.id);
     }
   }
-  return payload;
+  return { ...payload, inventory: { peripherals: [], ...payload.inventory } };
 }
 
 function missingDocuments(expected, current) {

@@ -2,7 +2,7 @@
   <div class="settings-section">
     <div>
       <h2 id="backup-title">Резервное копирование</h2>
-      <p class="muted">Карточки ПК, отчёты и справочник. Храните файл в папке с ограниченным доступом.</p>
+      <p class="muted">Карточки ПК, периферия, отчёты и справочник. Храните файл в папке с ограниченным доступом.</p>
     </div>
     <button type="button" (click)="download()" [class.is-spinning]="operation() === 'download'" [disabled]="busy()">
       {{ operation() === 'download' ? 'Подготовка копии…' : 'Скачать резервную копию' }}

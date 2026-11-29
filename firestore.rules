@@ -403,6 +403,29 @@ service cloud.firestore {
               : unchangedComputer(resource.data.deviceId)));
     }
 
+    function validPeripheralPlacement(placement) {
+      return placement is map && (placement.kind == 'CONNECTED'
+        ? placement.keys().toSet() == ['kind', 'computerId'].toSet()
+          && placement.computerId.matches('^(smbios|local|manual)-' + uuidPattern() + '$')
+          && existsAfter(computerPath(placement.computerId))
+        : placement.kind == 'STANDALONE'
+          && placement.keys().toSet() == ['kind', 'location', 'hostname', 'networkMode', 'ipv4'].toSet()
+          && placement.location.keys().toSet() == ['building', 'floor', 'room'].toSet()
+          && validDirectoryEntry(placement.location) && placement.location.floor != ''
+          && blankOrText(placement.hostname, 255)
+          && placement.networkMode in ['DHCP', 'STATIC', 'UNKNOWN']
+          && (placement.ipv4 == '' || placement.ipv4.matches('^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])[.]){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')));
+    }
+
+    match /peripherals/{id} {
+      allow get, list: if canReadComputers();
+      allow create, update: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched()
+        && request.resource.data.keys().toSet() == ['name', 'type', 'manufacturer', 'model', 'inventoryNumber', 'placement'].toSet()
+        && nonBlank(request.resource.data.name, 255) && nonBlank(request.resource.data.type, 120)
+        && blankOrText(request.resource.data.manufacturer, 256) && blankOrText(request.resource.data.model, 256)
+        && blankOrText(request.resource.data.inventoryNumber, 256) && validPeripheralPlacement(request.resource.data.placement);
+    }
+
     match /computers/{deviceId} {
       allow get, list: if canReadComputers();
       allow create: if hasEnabledRole('ADMIN') && directoryVersioned()

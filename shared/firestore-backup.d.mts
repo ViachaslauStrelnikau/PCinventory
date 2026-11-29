@@ -1,4 +1,4 @@
-export type BackupCollection = 'computers' | 'inventoryReports' | 'locations' | 'locationRenames';
+export type BackupCollection = 'computers' | 'inventoryReports' | 'locations' | 'locationRenames' | 'peripherals';
 export type DocumentCounts = Record<BackupCollection, number>;
 interface BackupDocument {
   id: string;

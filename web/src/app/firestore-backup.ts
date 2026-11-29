@@ -10,6 +10,7 @@ const collections: { key: BackupCollection; label: string }[] = [
   { key: 'inventoryReports', label: 'Отчёты' },
   { key: 'locations', label: 'Расположения' },
   { key: 'locationRenames', label: 'Прежние названия' },
+  { key: 'peripherals', label: 'Периферийные устройства' },
 ];
 
 type BackupOperation = 'download' | 'file' | 'preview' | 'restore';

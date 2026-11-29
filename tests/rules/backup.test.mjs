@@ -62,6 +62,7 @@ test('backs up linked inventory data and restores only missing records in anothe
   try {
     await seed(source, [
       ['computers/test-pc', card], ['inventoryReports/test-report', report],
+      ['peripherals/test-peripheral', { name: text('Test printer') }],
       ['locationRenames/former-room', { ...room, room: text('006') }],
       ['settings/inventory', { acceptingReports: boolean(true) }],
       ['users/test-admin', { role: text('ADMIN'), enabled: boolean(true) }],
@@ -70,11 +71,11 @@ test('backs up linked inventory data and restores only missing records in anothe
     await seed(target, [['computers/test-pc', card], ['settings/inventory', { acceptingReports: boolean(false) }]]);
     const backupArgs = ['backup', '--project', source, '--file', copy];
     const backup = success(...backupArgs);
-    assert.deepEqual(backup.документы, { computers: 1, inventoryReports: 1, locations: 102, locationRenames: 1 });
+    assert.deepEqual(backup.документы, { computers: 1, inventoryReports: 1, locations: 102, locationRenames: 1, peripherals: 1 });
     assert.equal(run(...backupArgs).status, 1);
 
     const plan = ['restore', '--project', target, '--file', copy];
-    assert.equal(success(...plan).кСозданию, 104);
+    assert.equal(success(...plan).кСозданию, 105);
     assert.equal((await firestore(target, '/inventoryReports')).documents?.length ?? 0, 0);
     assert.equal(run('restore', '--project', source, '--file', copy, '--apply').status, 1);
 
@@ -82,13 +83,14 @@ test('backs up linked inventory data and restores only missing records in anothe
     await writeFile(tampered, original.replace('test-report', 'wrong-report'), 'utf8');
     assert.match(run('restore', '--project', target, '--file', tampered, '--apply').stderr, /Контрольная сумма/);
 
-    assert.equal(success(...plan, '--apply').создано, 104);
+    assert.equal(success(...plan, '--apply').создано, 105);
     assert.equal(success(...plan, '--apply').создано, 0);
     const restored = await firestore(target, '/inventoryReports/test-report');
     assert.equal(restored.fields.deviceId.stringValue, 'test-pc');
     assert.equal(restored.fields.submittedAt.timestampValue, date.timestampValue);
     assert.equal(restored.fields.hardware.mapValue.fields.ram.integerValue, '9007199254740993');
     assert.deepEqual((await firestore(target, '/computers/test-pc')).fields, card);
+    assert.equal((await firestore(target, '/peripherals/test-peripheral')).fields.name.stringValue, 'Test printer');
     assert.equal((await firestore(target, '/settings/inventory')).fields.acceptingReports.booleanValue, false);
     assert.equal((await firestore(target, '/users')).documents?.length ?? 0, 0);
 
