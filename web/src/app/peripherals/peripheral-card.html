@@ -12,54 +12,37 @@
         <label>Производитель<input name="manufacturer" [(ngModel)]="draft.manufacturer" maxlength="256"></label>
         <label>Модель<input name="model" [(ngModel)]="draft.model" maxlength="256"></label>
         <label>Инвентарный номер<input name="inventoryNumber" [(ngModel)]="draft.inventoryNumber" maxlength="256"></label>
-        <label>Размещение
-          <select name="kind" [(ngModel)]="draft.kind">
-            <option value="STANDALONE">Отдельностоящее устройство</option>
-            <option value="CONNECTED">Подключено к компьютеру</option>
+        <label>Здание *
+          <select name="building" [ngModel]="draft.building" (ngModelChange)="changeLocation(draft, 'building', $event)" required>
+            <option value="">Выберите здание</option>
+            @for (value of locationOptions('building', draft); track value) { <option [value]="value">{{ value }}</option> }
           </select>
         </label>
-        @if (draft.kind === 'CONNECTED') {
-          <label class="wide">Компьютер *
-            <select name="computer" [(ngModel)]="draft.computerId" required>
-              <option value="">Выберите ПК</option>
-              @for (computer of computers(); track computer.deviceId) {
-                <option [value]="computer.deviceId">{{ computer.hostname }} · {{ computer.building }} / {{ computer.floor }} / {{ computer.room }}</option>
-              }
-            </select>
-          </label>
-        } @else {
-          <label>Здание *
-            <select name="building" [ngModel]="draft.building" (ngModelChange)="changeLocation(draft, 'building', $event)" required>
-              <option value="">Выберите здание</option>
-              @for (value of locationOptions('building', draft); track value) { <option [value]="value">{{ value }}</option> }
-            </select>
-          </label>
-          <label>Этаж *
-            <select name="floor" [ngModel]="draft.floor" (ngModelChange)="changeLocation(draft, 'floor', $event)" [disabled]="!draft.building" required>
-              <option value="">Выберите этаж</option>
-              @for (value of locationOptions('floor', draft); track value) { <option [value]="value">{{ value }}</option> }
-            </select>
-          </label>
-          <label>Кабинет
-            <select name="room" [(ngModel)]="draft.room" [disabled]="!draft.floor">
-              <option value="">Без кабинета</option>
-              @for (value of locationOptions('room', draft); track value) { <option [value]="value">{{ value }}</option> }
-            </select>
-          </label>
-          <label>Сетевое имя<input name="hostname" [(ngModel)]="draft.hostname" maxlength="255"></label>
-          <label>Режим IPv4
-            <select name="mode" [(ngModel)]="draft.networkMode">
-              @for (option of networkOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
-            </select>
-          </label>
-          <label>IPv4<input name="ipv4" [(ngModel)]="draft.ipv4" maxlength="15" placeholder="192.0.2.10"></label>
-          @if (!validIpv4(draft.ipv4.trim())) { <p class="wide danger-text" role="status">Проверьте формат IPv4-адреса.</p> }
-        }
+        <label>Этаж *
+          <select name="floor" [ngModel]="draft.floor" (ngModelChange)="changeLocation(draft, 'floor', $event)" [disabled]="!draft.building" required>
+            <option value="">Выберите этаж</option>
+            @for (value of locationOptions('floor', draft); track value) { <option [value]="value">{{ value }}</option> }
+          </select>
+        </label>
+        <label>Кабинет
+          <select name="room" [(ngModel)]="draft.room" [disabled]="!draft.floor">
+            <option value="">Без кабинета</option>
+            @for (value of locationOptions('room', draft); track value) { <option [value]="value">{{ value }}</option> }
+          </select>
+        </label>
+        <label>Сетевое имя<input name="hostname" [(ngModel)]="draft.hostname" maxlength="255"></label>
+        <label>Режим IPv4
+          <select name="mode" [(ngModel)]="draft.networkMode">
+            @for (option of networkOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+          </select>
+        </label>
+        <label>IPv4<input name="ipv4" [(ngModel)]="draft.ipv4" maxlength="15" placeholder="192.0.2.10"></label>
+        @if (!validIpv4(draft.ipv4.trim())) { <p class="wide danger-text" role="status">Проверьте формат IPv4-адреса.</p> }
         @if (data.cardsLoading()) { <p class="wide is-spinning muted" role="status">Загрузка компьютеров и справочника…</p> }
         @if (data.cardsError() || data.locationsError()) {
           <div class="wide actions"><span class="danger-text">{{ data.cardsError() || data.locationsError() }}</span>
             <button type="button" (click)="data.refreshCards()">Повторить загрузку</button></div>
-        } @else if (!data.cardsLoading() && draft.kind === 'STANDALONE' && !locationOptions('building', draft).length) {
+        } @else if (!data.cardsLoading() && !locationOptions('building', draft).length) {
           <a class="wide" routerLink="/directories">Добавить расположение в справочник</a>
         }
       </div>
@@ -73,13 +56,26 @@
   </form>
 } @else if (device(); as device) {
   <section class="panel section">
+    @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
     <div class="inline-heading">
       <h2>{{ device.name }}</h2>
       <div class="actions">
-        @if (data.admin()) { <button type="button" (click)="edit()">Редактировать</button> }
-        <button type="button" (click)="closed.emit()">{{ closeLabel() }}</button>
+        @if (canChange() && !confirming()) {
+          <button type="button" (click)="edit()">Редактировать</button>
+          <button type="button" class="danger-text" (click)="confirming.set(true)">Удалить</button>
+        }
+        <button type="button" [disabled]="busy()" (click)="closed.emit()">{{ closeLabel() }}</button>
       </div>
     </div>
+    @if (confirming()) {
+      <div class="notice danger-box" role="group" aria-label="Подтверждение удаления">
+        <p>Удалить устройство «{{ device.name }}» из реестра?</p>
+        <div class="actions">
+          <button type="button" class="danger" [class.is-spinning]="busy()" [disabled]="busy() || loading()" (click)="remove(device)">Удалить окончательно</button>
+          <button type="button" [disabled]="busy()" (click)="confirming.set(false)">Отмена</button>
+        </div>
+      </div>
+    }
     <dl class="record-details">
       <div><dt>Тип</dt><dd>{{ device.type }}</dd></div>
       <div><dt>Инвентарный номер</dt><dd>{{ device.inventoryNumber || '—' }}</dd></div>

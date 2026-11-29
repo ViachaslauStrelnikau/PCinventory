@@ -343,6 +343,17 @@ export class InventoryData {
     return id;
   }
 
+  async deletePeripheral(seen: Peripheral): Promise<void> {
+    const { db } = this.adminConnection();
+    const ref = doc(db, 'peripherals', seen.id);
+    await runTransaction(db, async transaction => {
+      const current = (await transaction.get(ref)).data();
+      sameVersion(current ? { ...current, id: seen.id } : null, seen);
+      touchDirectory(transaction, db);
+      transaction.delete(ref);
+    });
+  }
+
   async refreshCards(): Promise<void> {
     const { db } = this.connection();
     const request = ++this.cardsRequest;
@@ -433,15 +444,35 @@ export class InventoryData {
     return id;
   }
 
-  async editCard(seen: ComputerDocument, entry: Entry): Promise<void> {
+  async editCard(seen: ComputerDocument, entry: Entry, previousPeripherals: readonly Peripheral[] = [],
+      nextPeripherals: readonly Peripheral[] = []): Promise<void> {
     const { db, session } = this.adminConnection();
     const ref = doc(db, 'computers', seen.deviceId);
+    const previousById = new Map(previousPeripherals.map(device => [device.id, device]));
+    const nextById = new Map(nextPeripherals.map(device => [device.id, device]));
+    const changed = nextPeripherals.filter(device => fingerprint(device) !== fingerprint(previousById.get(device.id)));
+    const removed = previousPeripherals.filter(device => !nextById.has(device.id));
+    if ([...changed, ...removed].some(device => device.placement.kind !== 'CONNECTED'
+        || device.placement.computerId !== seen.deviceId)) {
+      throw new InventoryError('Устройство должно быть привязано к редактируемому компьютеру.');
+    }
     await runTransaction(db, async transaction => {
       sameVersion(decode((await transaction.get(ref)).data()), this.originalCards.get(seen) ?? seen);
+      const changes = await Promise.all([...changed, ...removed].map(async device => {
+        const deviceRef = doc(db, 'peripherals', device.id);
+        const current = (await transaction.get(deviceRef)).data();
+        sameVersion(current ? { ...current, id: device.id } : null, previousById.get(device.id) ?? null);
+        return { ref: deviceRef, device };
+      }));
       const updates = { ...entry.hardware, ...requiredAssignment(entry.assignment) };
       readComputer({ ...seen, ...updates });
       const moved = seen.building !== updates.building || seen.floor !== updates.floor || seen.room !== updates.room;
       await indexLocation(transaction, db, entry.assignment, moved).catch(directoryError);
+      for (const change of changes) {
+        const { id, ...fields } = change.device;
+        if (nextById.has(id)) transaction.set(change.ref, fields);
+        else transaction.delete(change.ref);
+      }
       transaction.update(ref, { ...updates, assignmentUpdatedAt: serverTimestamp(), assignmentUpdatedBy: session.uid });
     });
     await this.refreshCards();

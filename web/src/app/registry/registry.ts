@@ -107,6 +107,13 @@ export class Registry {
     void this.refreshPeripherals();
   }
 
+  deletedPeripheral(id: string): void {
+    this.closePeripheral();
+    this.peripherals.update(items => items.filter(device => device.id !== id));
+    this.peripheralNotice.set('Устройство удалено.');
+    void this.refreshPeripherals();
+  }
+
   refresh(): void {
     const card = this.embeddedCard();
     void this.data.refreshCards();

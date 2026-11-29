@@ -16,6 +16,7 @@
   </div>
 </header>
 @if (data.cardsError() || exportError()) { <p class="notice error" role="alert">{{ data.cardsError() || exportError() }}</p> }
+@if (peripheralNotice()) { <p class="notice success" role="status">{{ peripheralNotice() }}</p> }
 <section class="panel toolbar" aria-label="Фильтры реестра">
   <input type="search" aria-label="Поиск компьютеров" placeholder="Имя ПК, модель, инвентарный номер, сотрудник или IP"
     [ngModel]="state.text()" (ngModelChange)="state.text.set($event); state.page.set(1); selectedId.set(null)">
@@ -164,10 +165,8 @@
     <app-peripheral-card [device]="null" (saved)="savedPeripheral($event)" (closed)="closePeripheral()" />
   } @else {
     @for (device of peripheralCards(); track device.id) {
-      <div>
-        @if (peripheralNotice()) { <p class="notice success" role="status">{{ peripheralNotice() }}</p> }
-        <app-peripheral-card [device]="device" (saved)="savedPeripheral($event)" (closed)="closePeripheral()" />
-      </div>
+      <app-peripheral-card [device]="device" (saved)="savedPeripheral($event)" (closed)="closePeripheral()"
+        (deleted)="deletedPeripheral($event)" />
     } @empty {
       @for (id of embeddedCardIds(); track id) {
         <app-computer-card class="registry-card" [embeddedId]="id" (removed)="selectedId.set(null)"

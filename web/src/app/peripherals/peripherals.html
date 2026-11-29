@@ -1,9 +1,9 @@
 <header class="page-heading">
   <div><h1>Периферийные устройства</h1><p>Найдено устройств: {{ rows().length }}</p></div>
   <div class="actions">
-    <button type="button" (click)="refresh()" [disabled]="loading() || card()?.draft()">Обновить</button>
+    <button type="button" (click)="refresh()" [disabled]="loading() || card()?.draft() || card()?.busy()">Обновить</button>
     @if (data.admin()) {
-      <button type="button" class="primary" (click)="openNew()" [disabled]="!!card()?.draft()">Добавить устройство</button>
+      <button type="button" class="primary" (click)="openNew()" [disabled]="!!card()?.draft() || card()?.busy()">Добавить устройство</button>
     }
   </div>
 </header>
@@ -11,8 +11,8 @@
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 
 @for (device of openCards(); track device?.id) {
-  <app-peripheral-card [device]="device" [computerId]="computerId()" [loading]="loading()" closeLabel="К списку устройств"
-    (saved)="saved($event)" (closed)="closeCard()" />
+  <app-peripheral-card [device]="device" [loading]="loading()" closeLabel="К списку устройств"
+    (saved)="saved($event)" (deleted)="deleted($event)" (closed)="closeCard()" />
 } @empty {
   @if (selectedId() && !loading() && !error()) {
     <p class="panel empty">Устройство не найдено. <a routerLink="/peripherals">К списку устройств</a></p>

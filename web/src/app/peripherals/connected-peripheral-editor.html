@@ -1,0 +1,40 @@
+<section class="item-edit" aria-labelledby="connected-editor-title">
+  <div class="inline-heading">
+    <h2 id="connected-editor-title">Подключённая периферия</h2>
+    <button type="button" (click)="add()">
+      <span class="tree-icon tree-icon-peripheral" aria-hidden="true"></span>Добавить устройство
+    </button>
+  </div>
+  @for (device of devices(); track device.id) {
+    <details class="item-edit" [open]="!existingIds().has(device.id)">
+      <summary>{{ device.name || 'Новое устройство' }}</summary>
+      <div class="form-grid">
+        @for (field of fields; track field.key) {
+          <label>{{ field.label }}{{ field.required ? ' *' : '' }}
+            <input [value]="device[field.key]" [required]="!!field.required" [maxLength]="field.max"
+              [attr.list]="field.key === 'type' ? 'connected-device-types' : null"
+              (input)="update(device.id, field.key, $event.target.value)">
+          </label>
+        }
+      </div>
+      @if (confirming() === device.id) {
+        <div class="actions editor-actions">
+          <span>Устройство будет удалено при сохранении карточки ПК.</span>
+          <button type="button" class="danger" (click)="remove(device.id)">Подтвердить удаление</button>
+          <button type="button" (click)="confirming.set(null)">Оставить устройство</button>
+        </div>
+      } @else {
+        <button type="button" class="danger-text" (click)="confirming.set(device.id)">Удалить</button>
+      }
+    </details>
+  } @empty {
+    <p class="muted">Подключённых устройств нет.</p>
+  }
+  @for (device of removed(); track device.id) {
+    <p class="actions"><span>{{ device.name }} · будет удалено при сохранении</span>
+      <button type="button" (click)="restore(device)">Восстановить</button></p>
+  }
+  <datalist id="connected-device-types">
+    @for (type of types; track type) { <option [value]="type"></option> }
+  </datalist>
+</section>

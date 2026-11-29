@@ -424,6 +424,7 @@ service cloud.firestore {
         && nonBlank(request.resource.data.name, 255) && nonBlank(request.resource.data.type, 120)
         && blankOrText(request.resource.data.manufacturer, 256) && blankOrText(request.resource.data.model, 256)
         && blankOrText(request.resource.data.inventoryNumber, 256) && validPeripheralPlacement(request.resource.data.placement);
+      allow delete: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched();
     }
 
     match /computers/{deviceId} {

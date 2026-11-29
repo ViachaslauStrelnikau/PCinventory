@@ -19,7 +19,6 @@ export class Peripherals {
   readonly notice = signal('');
   readonly text = signal('');
   readonly editingNew = signal(false);
-  readonly computerId = signal('');
   readonly card = viewChild(PeripheralCard);
   readonly selectedId = computed(() => this.params()?.get('device') ?? null);
   readonly selected = computed(() => this.items().find(row => row.id === this.selectedId()) ?? null);
@@ -39,10 +38,7 @@ export class Peripherals {
     if (!this.data.cardsLoaded()) void this.data.refreshCards();
     void this.refresh();
     const params = this.route.snapshot.queryParamMap;
-    const fromComputer = params.get('computer');
-    if (this.data.admin() && (fromComputer || params.get('create') === 'standalone')) {
-      this.openNew(fromComputer ?? '');
-    }
+    if (this.data.admin() && params.get('create') === 'standalone') this.openNew();
   }
 
   computerName(id: string): string {
@@ -55,9 +51,8 @@ export class Peripherals {
     return standalonePlacementText(placement.location);
   }
 
-  openNew(computerId = ''): void {
+  openNew(): void {
     this.notice.set('');
-    this.computerId.set(computerId);
     this.editingNew.set(true);
   }
 
@@ -93,5 +88,11 @@ export class Peripherals {
     await this.router.navigate([], { relativeTo: this.route, queryParams: { device: device.id }, replaceUrl: true });
     this.editingNew.set(false);
     this.notice.set('Карточка сохранена.');
+  }
+
+  async deleted(id: string): Promise<void> {
+    await this.router.navigate(['/peripherals'], { replaceUrl: true });
+    this.items.update(items => items.filter(row => row.id !== id));
+    this.notice.set('Устройство удалено.');
   }
 }

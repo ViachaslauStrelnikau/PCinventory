@@ -82,6 +82,7 @@ export class RecordEditor implements OnInit {
   private readonly locations = signal<InventoryLocation[]>([]);
   readonly entry = input.required<Entry>();
   readonly busy = input(false);
+  readonly saveDisabled = input(false);
   readonly report = input(false);
   readonly saveLabel = input('Сохранить');
   readonly save = output<Entry>();

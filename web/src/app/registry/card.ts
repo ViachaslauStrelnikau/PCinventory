@@ -2,13 +2,15 @@ import { Component, DestroyRef, computed, inject, input, output, signal, type On
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { ComputerDocument } from '../core/contracts/inventory-types';
+import type { Peripheral } from '../core/contracts/peripheral';
 import { InventoryData, editorEntry, messageFor, type Entry } from '../core/inventory-data';
 import { RecordEditor, manualEntry } from '../core/record-editor';
 import { RecordDetails } from '../core/record-details';
 import { ConnectedPeripherals } from '../peripherals/connected-peripherals';
+import { ConnectedPeripheralEditor } from '../peripherals/connected-peripheral-editor';
 import { dateText, stateLabels } from './registry-state';
 
-@Component({ selector: 'app-computer-card', imports: [RouterLink, RecordEditor, RecordDetails, ConnectedPeripherals], templateUrl: './card.html' })
+@Component({ selector: 'app-computer-card', imports: [RouterLink, RecordEditor, RecordDetails, ConnectedPeripherals, ConnectedPeripheralEditor], templateUrl: './card.html' })
 export class Card implements OnInit {
   readonly data = inject(InventoryData);
   private readonly router = inject(Router);
@@ -20,6 +22,13 @@ export class Card implements OnInit {
   readonly peripheralChanged = output<void>();
   readonly card = signal<ComputerDocument | null>(null);
   readonly draft = signal<Entry | null>(null);
+  readonly peripheralDraft = signal<Peripheral[] | null>(null);
+  readonly peripheralEditError = signal('');
+  previousPeripherals: Peripheral[] = [];
+  readonly peripheralSaveDisabled = computed(() => {
+    const devices = this.peripheralDraft();
+    return !!this.id() && (!devices || devices.some(device => !device.name.trim() || !device.type.trim()));
+  });
   readonly entry = computed(() => this.card() ? editorEntry(this.card()!) : null);
   readonly id = signal<string | null>(null);
   readonly title = computed(() => !this.id() ? 'Новая карточка ПК' : this.card()?.hostname || 'Карточка компьютера');
@@ -68,6 +77,23 @@ export class Card implements OnInit {
     this.error.set('');
     this.notice.set('');
     this.draft.set(this.entry());
+    void this.loadPeripheralDraft();
+  }
+
+  async loadPeripheralDraft(): Promise<void> {
+    const draft = this.draft();
+    const id = this.id();
+    if (!id || !draft) return;
+    this.peripheralDraft.set(null);
+    this.peripheralEditError.set('');
+    try {
+      const items = await this.data.loadPeripherals(id);
+      if (this.draft() !== draft) return;
+      this.previousPeripherals = items;
+      this.peripheralDraft.set(items);
+    } catch (error) {
+      if (this.draft() === draft) this.peripheralEditError.set(messageFor(error));
+    }
   }
 
   cancel(): void {
@@ -77,12 +103,18 @@ export class Card implements OnInit {
   }
 
   async save(entry: Entry): Promise<void> {
+    if (this.peripheralSaveDisabled()) return;
     await this.perform(async () => {
       const card = this.card();
       if (card) {
-        await this.data.editCard(card, entry);
+        const peripherals = this.peripheralDraft()!.map(device => ({ ...device,
+          name: device.name.trim(), type: device.type.trim(), manufacturer: device.manufacturer.trim(),
+          model: device.model.trim(), inventoryNumber: device.inventoryNumber.trim(),
+        }));
+        await this.data.editCard(card, entry, this.previousPeripherals, peripherals);
         this.draft.set(null);
         await this.load();
+        this.peripheralChanged.emit();
         this.notice.set('Карточка сохранена.');
       } else {
         const id = await this.data.createCard(entry);

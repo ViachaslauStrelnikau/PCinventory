@@ -40,7 +40,19 @@
   }
 }
 @if (draft(); as editable) {
-  <app-record-editor [entry]="editable" [busy]="busy()" (save)="save($event)" (cancel)="cancel()" />
+  <app-record-editor [entry]="editable" [busy]="busy()" [saveDisabled]="peripheralSaveDisabled()" (save)="save($event)" (cancel)="cancel()">
+    @if (id(); as computerId) {
+      @if (peripheralDraft(); as devices) {
+        <app-connected-peripheral-editor [computerId]="computerId" [devices]="devices" [previous]="previousPeripherals"
+          (devicesChange)="peripheralDraft.set($event)" />
+      } @else if (peripheralEditError()) {
+        <p class="notice error" role="alert">{{ peripheralEditError() }}</p>
+        <button type="button" (click)="loadPeripheralDraft()">Повторить загрузку периферии</button>
+      } @else {
+        <p class="is-spinning muted" role="status">Загрузка периферии…</p>
+      }
+    }
+  </app-record-editor>
 } @else if (loading()) {
   <p role="status" class="panel empty is-spinning">Загрузка карточки…</p>
 } @else if (entry(); as values) {
@@ -51,7 +63,7 @@
     <app-record-details [entry]="values" />
   </section>
   @if (card(); as record) {
-    <app-connected-peripherals [computerId]="record.deviceId" (changed)="peripheralChanged.emit()" />
+    <app-connected-peripherals [computerId]="record.deviceId" />
     <details class="panel section technical-meta">
       <summary>Сведения о записи</summary>
       <dl class="record-details">

@@ -65,6 +65,35 @@ test('peripheral cards are writable only by an administrator and require a valid
   await accept(firstId, true);
   await assertSucceeds(save(admin, connected));
   await assertFails(save(admin, { ...connected, ipv4: '' }));
+
+  const remove = db => {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, path));
+    batch.set(doc(db, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertFails(remove(user));
+  await assertFails(remove(collector));
+  await assertFails(deleteDoc(doc(admin, path)));
+
+  const updateTogether = replacement => {
+    const batch = writeBatch(admin);
+    batch.update(doc(admin, cardPath(deviceId)), { inventoryNumber: '01234',
+      assignmentUpdatedAt: serverTimestamp(), assignmentUpdatedBy: adminId });
+    batch.delete(doc(admin, path));
+    batch.set(doc(admin, 'peripherals', randomUUID()), { ...base, placement: replacement });
+    batch.set(doc(admin, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  const original = await getDocFromServer(doc(admin, cardPath(deviceId)));
+  await assertFails(updateTogether({ ...connected, computerId: 'manual-' + randomUUID() }));
+  assert.equal((await getDocFromServer(doc(admin, cardPath(deviceId)))).get('inventoryNumber'), original.get('inventoryNumber'));
+  assert.ok((await getDocFromServer(doc(admin, path))).exists());
+  await assertSucceeds(updateTogether(connected));
+  assert.equal((await getDocFromServer(doc(admin, cardPath(deviceId)))).get('inventoryNumber'), '01234');
+  assert.equal((await getDocFromServer(doc(admin, path))).exists(), false);
+  await assertSucceeds(save(admin, placement));
+  await assertSucceeds(remove(admin));
 });
 
 before(async () => {
