@@ -3,7 +3,8 @@ param(
     [string]$Maven = 'mvn.cmd',
     [string]$SevenZip = '7z.exe',
     [string]$DownloadCache,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$StagingDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,7 +72,9 @@ $sdkArchive = Get-VerifiedArchive 'lzma2606.7z' `
     'https://github.com/ip7z/7zip/releases/download/26.06/lzma2606.7z' `
     '1D9DA340870B12712E9068BE178A4436FBAD785486B62AED6E2AA88EA1E3BB65'
 
-$scratch = Join-Path $target ("packaging-" + [guid]::NewGuid().ToString('N'))
+if (-not $StagingDirectory) { $StagingDirectory = $target }
+$stagingRoot = (Resolve-Path -LiteralPath $StagingDirectory).Path
+$scratch = Join-Path $stagingRoot ("packaging-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {
     $payload = Join-Path $scratch 'payload'
@@ -145,9 +148,10 @@ try {
     "$hash  InventoryAgent.exe" | Set-Content -LiteralPath "$outputExe.sha256" -Encoding ascii
     Write-Output $outputExe
 } finally {
-    $resolvedTarget = (Resolve-Path -LiteralPath $target).Path.TrimEnd('\') + '\'
+    $resolvedTarget = $stagingRoot.TrimEnd('\') + '\'
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
-    if ($resolvedScratch.StartsWith($resolvedTarget, [StringComparison]::OrdinalIgnoreCase)) {
+    if ($resolvedScratch.StartsWith($resolvedTarget, [StringComparison]::OrdinalIgnoreCase) -and
+        (Split-Path -Leaf $resolvedScratch) -match '^packaging-[a-f0-9]{32}$') {
         Remove-Item -LiteralPath $resolvedScratch -Recurse -Force
     }
 }
