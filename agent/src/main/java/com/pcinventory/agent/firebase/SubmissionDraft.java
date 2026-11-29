@@ -20,12 +20,17 @@ public final class SubmissionDraft {
     private boolean sent;
 
     public SubmissionDraft(String deviceId, Hardware hardware, Assignment assignment) {
+        this(deviceId, hardware, assignment, null);
+    }
+
+    public SubmissionDraft(String deviceId, Hardware hardware, Assignment assignment, InventoryReport.PeripheralScan peripheralScan) {
         reportId = UUID.randomUUID().toString();
         InventoryReport report = new InventoryReport();
         report.reportId = reportId;
         report.deviceId = deviceId;
         report.hardware = hardware;
         report.assignment = assignment;
+        report.peripheralScan = peripheralScan;
         report.status = InventoryReport.Status.PENDING;
         // This placeholder is validated locally and removed before the server timestamp transform.
         report.submittedAt = new ContractTimestamp();

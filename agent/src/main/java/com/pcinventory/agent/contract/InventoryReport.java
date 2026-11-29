@@ -30,6 +30,7 @@ public final class InventoryReport {
     public enum Status { PENDING, ACCEPTED, REJECTED }
 
     public static final class PeripheralScan {
+        public static final int MAX_DEVICES = 12;
         public ScanStatus status;
         public List<PeripheralObservation> devices;
     }

@@ -19,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
@@ -51,6 +52,8 @@ import java.util.concurrent.ExecutionException;
 public final class InventoryWindow extends JFrame {
     private static final String BLANK = "[\\s\\p{Z}\\u0085\\ufeff]*";
     private final HardwarePanel hardware = new HardwarePanel();
+    private final JTabbedPane configuration = new JTabbedPane();
+    private final PeripheralPanel peripherals = new PeripheralPanel(this::peripheralsChanged);
     private final HardwareSource hardwareSource;
     private final JButton read = new JButton("Прочитать конфигурацию");
     private final JButton register = new JButton("Зарегистрировать");
@@ -86,6 +89,7 @@ public final class InventoryWindow extends JFrame {
     private boolean busy;
     private SubmissionDraft draft;
     private String[] draftAssignment;
+    private int draftPeripheralRevision;
     private SwingWorker<FirebaseClient.Result, Void> submission;
 
     public InventoryWindow(HardwareSource hardwareSource, boolean preview, FirebaseClient client, CollectorAccount account) {
@@ -118,13 +122,14 @@ public final class InventoryWindow extends JFrame {
         footer.add(status, BorderLayout.PAGE_END);
 
         JScrollPane hardwareScroll = new JScrollPane(hardware);
-        hardwareScroll.setBorder(BorderFactory.createTitledBorder("Конфигурация компьютера"));
         hardwareScroll.setPreferredSize(new Dimension(440, 325));
         hardwareScroll.getVerticalScrollBar().setUnitIncrement(16);
+        configuration.addTab("Конфигурация компьютера", hardwareScroll);
+        configuration.addTab("Периферия", peripherals);
 
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        content.add(hardwareScroll, BorderLayout.CENTER);
+        content.add(configuration, BorderLayout.CENTER);
         JPanel bottom = new JPanel(new BorderLayout(0, 8));
         bottom.add(createAssignment(), BorderLayout.CENTER);
         bottom.add(footer, BorderLayout.PAGE_END);
@@ -255,6 +260,7 @@ public final class InventoryWindow extends JFrame {
 
     private void readConfiguration() {
         if (busy) return;
+        peripherals.stopEditing();
         if (preview) {
             hardware.showPreview();
             showStatus("Демонстрационные данные. Регистрация недоступна.", true);
@@ -278,6 +284,7 @@ public final class InventoryWindow extends JFrame {
                 try {
                     HardwareSnapshot result = get();
                     hardware.showProbe(result);
+                    peripherals.showScan(result.peripheralScan);
                     snapshot = result;
                     if (client != null) {
                         if (HardwareReport.canSubmit(result)) {
@@ -402,6 +409,12 @@ public final class InventoryWindow extends JFrame {
     private void setBusy(boolean value) {
         busy = value;
         read.setEnabled(!busy);
+        peripherals.setEditable(!busy);
+        updateRegisterButton();
+    }
+
+    private void peripheralsChanged() {
+        configuration.setTitleAt(1, "Периферия (" + peripherals.deviceCount() + ")");
         updateRegisterButton();
     }
 
@@ -421,18 +434,20 @@ public final class InventoryWindow extends JFrame {
             return;
         }
         String[] values = assignmentValues();
-        register.setEnabled(values[0] != null && values[1] != null && values[2] != null
+        register.setEnabled(values[0] != null && values[1] != null && values[2] != null && peripherals.rowsValid()
                 && (account != null || entry(email) != null && password.getDocument().getLength() > 0)
-                && (draft == null || !draft.isSent() || !Arrays.equals(values, draftAssignment)));
+                && (draft == null || !draft.isSent() || !Arrays.equals(values, draftAssignment)
+                    || peripherals.revision() != draftPeripheralRevision));
     }
 
     private void register() {
+        peripherals.stopEditing();
         updateRegisterButton();
         if (!register.isEnabled()) {
             return;
         }
         String[] values = assignmentValues();
-        if (draft == null || !Arrays.equals(values, draftAssignment)) {
+        if (draft == null || !Arrays.equals(values, draftAssignment) || peripherals.revision() != draftPeripheralRevision) {
             Assignment assignment = new Assignment();
             assignment.building = values[0];
             assignment.floor = values[1];
@@ -441,8 +456,9 @@ public final class InventoryWindow extends JFrame {
             assignment.employeeName = values[4];
             assignment.department = values[5];
             assignment.comment = values[6];
-            draft = new SubmissionDraft(snapshot.deviceId, HardwareReport.from(snapshot), assignment);
+            draft = new SubmissionDraft(snapshot.deviceId, HardwareReport.from(snapshot), assignment, peripherals.scan());
             draftAssignment = values;
+            draftPeripheralRevision = peripherals.revision();
         }
         SubmissionDraft pending = draft;
         String collectorEmail = account == null ? entry(email) : account.email;

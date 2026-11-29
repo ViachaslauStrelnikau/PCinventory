@@ -14,6 +14,7 @@ import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URL;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -107,6 +108,32 @@ class AgentEmulatorTest {
         Reply listing = request(port("FIRESTORE_EMULATOR_HOST"), DOCUMENTS + "inventoryReports", "GET", null, "Bearer owner");
         assertEquals(200, listing.status);
         assertEquals(2, listing.body.path("documents").size());
+
+        InventoryReport.PeripheralObservation printer = new InventoryReport.PeripheralObservation();
+        printer.localId = "pnp:test-printer";
+        printer.name = "USB Printer";
+        printer.type = "Принтер";
+        printer.manufacturer = "Test";
+        printer.model = "Model";
+        printer.inventoryNumber = "00042";
+        InventoryReport.PeripheralObservation manual = new InventoryReport.PeripheralObservation();
+        manual.name = "Manual scanner";
+        manual.type = "Сканер";
+        manual.manufacturer = "";
+        manual.model = "";
+        manual.inventoryNumber = "";
+        InventoryReport.PeripheralScan scan = new InventoryReport.PeripheralScan();
+        scan.status = InventoryReport.ScanStatus.PARTIAL;
+        scan.devices = Arrays.asList(printer, manual);
+        SubmissionDraft withPeripherals = new SubmissionDraft(report.deviceId, report.hardware, report.assignment, scan);
+        assertEquals(SENT, client.submit(withPeripherals, email, password.toCharArray()));
+        assertPending(withPeripherals, uid);
+        JsonNode payload = getReport(withPeripherals).body.at("/fields/peripheralScan/mapValue/fields");
+        assertEquals("PARTIAL", payload.at("/status/stringValue").asText());
+        JsonNode rows = payload.at("/devices/arrayValue/values");
+        assertEquals(2, rows.size());
+        assertEquals("00042", rows.at("/0/mapValue/fields/inventoryNumber/stringValue").asText());
+        assertTrue(rows.at("/1/mapValue/fields/localId").has("nullValue"));
     }
 
     private static void setIntake(boolean open) throws IOException {

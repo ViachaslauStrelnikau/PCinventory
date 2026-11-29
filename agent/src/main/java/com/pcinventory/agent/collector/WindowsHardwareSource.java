@@ -65,6 +65,7 @@ public final class WindowsHardwareSource implements HardwareSource {
             snapshot.hostname = text(System.getenv("COMPUTERNAME"));
             readOshi();
             readWmi();
+            snapshot.peripheralScan = WindowsPeripheralSource.read();
             readIdentity();
             return snapshot;
         }

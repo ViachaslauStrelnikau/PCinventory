@@ -1,6 +1,7 @@
 package com.pcinventory.agent.collector;
 
 import com.pcinventory.agent.contract.Hardware.DeviceType;
+import com.pcinventory.agent.contract.InventoryReport.PeripheralScan;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,6 +49,7 @@ public final class HardwareSnapshot {
     public String ramType = "UNKNOWN";
     public Boolean hasSsd;
     public int modulesWithSpeed;
+    public PeripheralScan peripheralScan;
 
     public List<String> diagnosticLines() {
         List<String> lines = new ArrayList<>();
@@ -62,6 +64,8 @@ public final class HardwareSnapshot {
                 "Known SSD present: " + hasSsd, "WMI network mode: " + networkMode,
                 "Static IPv4 count: " + staticIpv4.size(), "Device ID source: "
                         + (deviceId == null ? "unavailable" : deviceId.startsWith("smbios-") ? "SMBIOS" : "local"),
+                "Peripheral scan: " + (peripheralScan == null ? "unavailable"
+                        : peripheralScan.status + ", found: " + peripheralScan.devices.size()),
                 "Warnings: " + warnings);
         for (MemoryModule module : modules) {
             if (module.occupied) {

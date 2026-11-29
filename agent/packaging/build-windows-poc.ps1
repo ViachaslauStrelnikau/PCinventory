@@ -113,6 +113,14 @@ try {
     & $archiveTool t $archive
     if ($LASTEXITCODE -ne 0) { throw "Payload verification failed ($LASTEXITCODE)" }
 
+    # The verified archive contains the payload. Free its staging files before writing the EXE.
+    $resolvedPayload = (Resolve-Path -LiteralPath $payload).Path
+    $scratchPrefix = (Resolve-Path -LiteralPath $scratch).Path.TrimEnd('\') + '\'
+    if (-not $resolvedPayload.StartsWith($scratchPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Payload staging directory is outside the packaging workspace.'
+    }
+    Remove-Item -LiteralPath $resolvedPayload -Recurse -Force
+
     $stub = Join-Path $sdk 'bin\7zSD.sfx'
     if (-not ('ExecutableManifest' -as [type])) {
         Add-Type -Path (Join-Path $PSScriptRoot 'ExecutableManifest.cs')
