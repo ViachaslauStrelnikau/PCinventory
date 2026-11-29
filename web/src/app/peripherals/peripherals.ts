@@ -48,8 +48,11 @@ export class Peripherals {
   constructor() {
     if (!this.data.cardsLoaded()) void this.data.refreshCards();
     void this.refresh();
-    const fromComputer = this.route.snapshot.queryParamMap.get('computer');
-    if (fromComputer && this.data.admin()) this.edit(null, fromComputer);
+    const params = this.route.snapshot.queryParamMap;
+    const fromComputer = params.get('computer');
+    if (this.data.admin() && (fromComputer || params.get('create') === 'standalone')) {
+      this.edit(null, fromComputer ?? '');
+    }
   }
 
   computerName(id: string): string {
@@ -99,6 +102,11 @@ export class Peripherals {
     this.error.set('');
     this.notice.set('');
     this.editing.set(true);
+  }
+
+  cancelEdit(): void {
+    this.editing.set(false);
+    if (this.params()?.get('create') === 'standalone') void this.router.navigate(['/computers']);
   }
 
   async refresh(): Promise<void> {

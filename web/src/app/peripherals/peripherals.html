@@ -78,7 +78,7 @@
         <button type="submit" class="primary" [class.is-spinning]="busy()" [disabled]="!form.valid || !ready() || loading() || busy()">
           {{ busy() ? 'Сохранение…' : 'Сохранить' }}
         </button>
-        <button type="button" (click)="editing.set(false)">Отмена</button>
+        <button type="button" (click)="cancelEdit()">Отмена</button>
       </div>
     </fieldset>
   </form>
