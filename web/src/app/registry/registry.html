@@ -87,7 +87,7 @@
     <ng-template #peripheralLink let-device>
       <button type="button" class="record-link tree-button tree-indent" [class.selected]="peripheralCards()[0]?.id === device.id"
         [attr.aria-pressed]="peripheralCards()[0]?.id === device.id" (click)="openPeripheral(device)">
-        <span class="tree-label"><span class="tree-icon tree-icon-peripheral" aria-hidden="true"></span>
+        <span class="tree-label"><span [appPeripheralIcon]="device.type"></span>
           <span class="tree-label-text">{{ device.name }}</span></span>
       </button>
     </ng-template>

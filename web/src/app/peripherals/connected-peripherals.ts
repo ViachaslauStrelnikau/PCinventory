@@ -3,10 +3,11 @@ import { monitorText, type Peripheral } from '../core/contracts/peripheral';
 import { InventoryData, messageFor } from '../core/inventory-data';
 import { collator } from '../registry/registry-state';
 import { PeripheralCard } from './peripheral-card';
+import { PeripheralIcon } from './peripheral-icon';
 
 @Component({
   selector: 'app-connected-peripherals',
-  imports: [PeripheralCard],
+  imports: [PeripheralCard, PeripheralIcon],
   template: `
     <section class="panel section" aria-label="Подключённая периферия">
       <h2>Подключённая периферия</h2>
@@ -16,7 +17,7 @@ import { PeripheralCard } from './peripheral-card';
         <ul class="connected-peripherals">
           @for (item of items(); track item.id) {
             <li><button type="button" class="record-link peripheral-list-button" [attr.aria-pressed]="selection()[0]?.id === item.id"
-              (click)="selection.set([item])">{{ item.name }}</button>
+              (click)="selection.set([item])"><span class="peripheral-label"><span [appPeripheralIcon]="item.type"></span>{{ item.name }}</span></button>
               <span class="muted">{{ item.type }}{{ item.model ? ' · ' + item.model : '' }}</span>
               @if (monitorText(item.monitor); as specs) { <span class="muted">{{ specs }}</span> }
               @if (item.observation?.status === 'NOT_DETECTED') { <span class="badge pending">Не обнаружено</span> }

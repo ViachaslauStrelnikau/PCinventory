@@ -1,0 +1,23 @@
+<label [for]="id">Тип *</label>
+<div class="picker">
+  <span class="selected-icon" [appPeripheralIcon]="value()"></span>
+  <input #typeInput [id]="id" type="text" role="combobox" aria-autocomplete="list" required
+    [attr.aria-expanded]="visible()" [attr.aria-controls]="visible() ? listId : null"
+    [attr.aria-activedescendant]="visible() && active() >= 0 ? listId + '-' + active() : null"
+    autocomplete="off" maxlength="120" [value]="value()" (click)="open()" (blur)="close()"
+    (input)="type($event.target.value)" (keydown)="keydown($event)">
+  <button type="button" class="toggle" aria-label="Показать типы периферии" tabindex="-1"
+    (pointerdown)="$event.preventDefault()" (click)="toggle(typeInput)">
+    <span aria-hidden="true"></span>
+  </button>
+  @if (visible()) {
+    <ul [id]="listId" role="listbox" aria-label="Типы периферии" (pointerdown)="$event.preventDefault()">
+      @for (type of options(); track type) {
+        <li role="option" [id]="listId + '-' + $index" [attr.aria-selected]="active() === $index"
+          (click)="choose(type)">
+          <span [appPeripheralIcon]="type"></span>{{ type }}
+        </li>
+      }
+    </ul>
+  }
+</div>

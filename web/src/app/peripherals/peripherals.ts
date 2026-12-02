@@ -6,8 +6,9 @@ import type { Peripheral } from '../core/contracts/peripheral';
 import { InventoryData, messageFor } from '../core/inventory-data';
 import { collator } from '../registry/registry-state';
 import { PeripheralCard, standalonePlacementText } from './peripheral-card';
+import { PeripheralIcon } from './peripheral-icon';
 
-@Component({ imports: [FormsModule, RouterLink, PeripheralCard], templateUrl: './peripherals.html' })
+@Component({ imports: [FormsModule, RouterLink, PeripheralCard, PeripheralIcon], templateUrl: './peripherals.html' })
 export class Peripherals {
   readonly data = inject(InventoryData);
   private readonly router = inject(Router);

@@ -5,10 +5,7 @@
       <h2>{{ device() ? 'Редактирование устройства' : 'Добавление устройства' }}</h2>
       <div class="form-grid">
         <label>Имя *<input name="name" [(ngModel)]="draft.name" maxlength="255" required></label>
-        <label>Тип *<input name="type" list="peripheral-types" [(ngModel)]="draft.type" maxlength="120" required></label>
-        <datalist id="peripheral-types">
-          @for (type of types; track type) { <option [value]="type"></option> }
-        </datalist>
+        <app-peripheral-type-picker [(value)]="draft.type" />
         <label>Производитель<input name="manufacturer" [(ngModel)]="draft.manufacturer" maxlength="256"></label>
         <label>Модель<input name="model" [(ngModel)]="draft.model" maxlength="256"></label>
         <label>Инвентарный номер<input name="inventoryNumber" [(ngModel)]="draft.inventoryNumber" maxlength="256"></label>
@@ -61,7 +58,7 @@
   <section class="panel section">
     @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
     <div class="inline-heading">
-      <h2>{{ device.name }}</h2>
+      <h2 class="peripheral-label"><span [appPeripheralIcon]="device.type"></span>{{ device.name }}</h2>
       <div class="actions">
         @if (canChange() && !confirming()) {
           <button type="button" (click)="edit()">Редактировать</button>

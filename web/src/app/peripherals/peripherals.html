@@ -33,7 +33,8 @@
         <tbody>
           @for (row of rows(); track row.id) {
             <tr><td><a class="record-link" routerLink="/peripherals" [queryParams]="{device: row.id}" (click)="selectDevice()">{{ row.name }}</a></td>
-              <td>{{ row.type }}</td><td>{{ row.manufacturer && row.model ? row.manufacturer + ' · ' + row.model : row.manufacturer || row.model || '—' }}</td>
+              <td><span class="peripheral-label"><span [appPeripheralIcon]="row.type"></span>{{ row.type }}</span></td>
+              <td>{{ row.manufacturer && row.model ? row.manufacturer + ' · ' + row.model : row.manufacturer || row.model || '—' }}</td>
               <td>{{ row.inventoryNumber || '—' }}</td><td>{{ placementText(row) }}</td></tr>
           }
         </tbody>

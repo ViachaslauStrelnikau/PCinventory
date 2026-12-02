@@ -1,0 +1,88 @@
+:host {
+  display: inline-grid;
+  flex: 0 0 19px;
+  place-items: center;
+  box-sizing: border-box;
+  width: 19px;
+  height: 19px;
+  border-radius: 4px;
+  background: var(--icon-surface, #eaf0f6);
+  color: var(--icon-ink, #4b586f);
+  vertical-align: -.25em;
+}
+
+:host([data-peripheral-icon=monitor]) { --icon-ink: #2655a0; --icon-surface: #e6eeff; }
+:host([data-peripheral-icon=printer]) { --icon-ink: #466180; --icon-surface: #e8eef6; }
+:host([data-peripheral-icon=scanner]) { --icon-ink: #774393; --icon-surface: #f1e8f9; }
+:host([data-peripheral-icon=mfp]) { --icon-ink: #8a461e; --icon-surface: #fbeadf; }
+:host([data-peripheral-icon=router]) { --icon-ink: #176c65; --icon-surface: #ddf3ee; }
+:host([data-peripheral-icon=switch]) { --icon-ink: #81551a; --icon-surface: #fbf0d9; }
+:host([data-peripheral-icon=access-point]) { --icon-ink: #46632b; --icon-surface: #eaf2df; }
+:host([data-peripheral-icon=ups]) { --icon-ink: #a13c53; --icon-surface: #f9e7ec; }
+
+.glyph, .glyph::before, .glyph::after { box-sizing: border-box; }
+.glyph { position: relative; width: 12px; height: 10px; border: 1.25px solid currentColor; border-radius: 2px; }
+.glyph::before, .glyph::after { content: ''; position: absolute; }
+:host([data-peripheral-icon=monitor]) .glyph { margin-top: -2px; height: 9px; }
+:host([data-peripheral-icon=monitor]) .glyph::after {
+  inset: 8px 2px -4px;
+  background: linear-gradient(currentColor 0 0) center top / 1px 100%,
+    linear-gradient(currentColor 0 0) center bottom / 100% 1px;
+  background-repeat: no-repeat;
+}
+:host([data-peripheral-icon=printer]) .glyph { height: 7px; }
+:host([data-peripheral-icon=printer]) .glyph::before {
+  inset: -4px 1.5px 5px;
+  border: 1px solid currentColor;
+  border-bottom: 0;
+  border-radius: 1px 1px 0 0;
+}
+:host([data-peripheral-icon=printer]) .glyph::after {
+  inset: 3px 1.5px -4px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+  background: var(--icon-surface);
+}
+:host([data-peripheral-icon=scanner]) .glyph,
+:host([data-peripheral-icon=router]) .glyph { margin-top: 5px; height: 6px; }
+:host([data-peripheral-icon=scanner]) .glyph::before {
+  width: 10px; height: 4px; top: -6px;
+  border-top: 1.25px solid; border-right: 1.25px solid;
+  border-radius: 0 1px 0 0; transform: rotate(-16deg);
+}
+:host([data-peripheral-icon=scanner]) .glyph::after {
+  inset: 1.5px 2px auto; height: 1px; background: currentColor;
+}
+:host([data-peripheral-icon=mfp]) .glyph { margin-top: 2px; width: 10px; }
+:host([data-peripheral-icon=mfp]) .glyph::before {
+  inset: -3px 0 auto; height: 1px; background: currentColor;
+}
+:host([data-peripheral-icon=mfp]) .glyph::after {
+  inset: 3px 1px 1px; border: 1px solid; border-radius: 1px;
+}
+:host([data-peripheral-icon=router]) .glyph::before {
+  inset: -6px 1px auto; height: 5px;
+  border-inline: 1px solid; border-radius: 1px;
+}
+:host([data-peripheral-icon=router]) .glyph::after,
+:host([data-peripheral-icon=other]) .glyph::after {
+  top: 50%; left: 50%; width: 1.4px; height: 1.4px; border-radius: 50%;
+  transform: translate(-50%, -50%); background: currentColor;
+  box-shadow: -2.5px 0 currentColor, 2.5px 0 currentColor;
+}
+:host([data-peripheral-icon=switch]) .glyph { width: 13px; height: 6px; }
+:host([data-peripheral-icon=switch]) .glyph::after {
+  inset: 1px; background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 2px);
+}
+:host([data-peripheral-icon=access-point]) .glyph { margin-top: 7px; height: 4px; width: 10px; border-radius: 3px; }
+:host([data-peripheral-icon=access-point]) .glyph::before,
+:host([data-peripheral-icon=access-point]) .glyph::after {
+  left: 50%; transform: translateX(-50%); border: 1px solid transparent; border-top-color: currentColor; border-radius: 50%;
+}
+:host([data-peripheral-icon=access-point]) .glyph::before { width: 12px; height: 8px; top: -7px; }
+:host([data-peripheral-icon=access-point]) .glyph::after { width: 7px; height: 5px; top: -4px; }
+:host([data-peripheral-icon=ups]) .glyph { width: 8px; height: 12px; }
+:host([data-peripheral-icon=ups]) .glyph::after {
+  inset: 1px 0; background: currentColor;
+  clip-path: polygon(57% 0, 20% 55%, 48% 55%, 38% 100%, 80% 42%, 53% 42%);
+}

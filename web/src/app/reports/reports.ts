@@ -10,10 +10,11 @@ import { monitorText } from '../core/contracts/peripheral';
 import { RecordEditor } from '../core/record-editor';
 import { entryRows, RecordDetails } from '../core/record-details';
 import { dateText, missing } from '../registry/registry-state';
+import { PeripheralIcon } from '../peripherals/peripheral-icon';
 
 const labels = { PENDING: 'Ожидает проверки', ACCEPTED: 'Принят', REJECTED: 'Отклонён' } as const;
 
-@Component({ imports: [FormsModule, RouterLink, NgTemplateOutlet, RecordEditor, RecordDetails], templateUrl: './reports.html' })
+@Component({ imports: [FormsModule, RouterLink, NgTemplateOutlet, RecordEditor, RecordDetails, PeripheralIcon], templateUrl: './reports.html' })
 export class Reports {
   readonly data = inject(InventoryData);
   readonly text = signal('');

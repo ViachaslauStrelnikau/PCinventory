@@ -1,0 +1,17 @@
+:host { display: block; min-width: 0; }
+label { display: block; font-weight: 600; }
+.picker { position: relative; margin-top: .3rem; }
+:host .picker input { width: 100%; margin: 0; padding-inline: 2.2rem; }
+.selected-icon { position: absolute; inset-inline-start: .6rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.toggle {
+  position: absolute; inset: 1px 1px 1px auto; width: 2rem;
+  border: 0; border-radius: 0 5px 5px 0; padding: 0; justify-content: center; background: transparent;
+}
+.toggle span { width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); }
+ul {
+  position: absolute; z-index: 4; inset: 100% 0 auto; margin: 4px 0 0; padding: .25rem;
+  min-width: min(11rem, 100%); list-style: none; background: #fff;
+  border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 5px 16px #15253d20;
+}
+li { display: flex; align-items: center; gap: .5rem; padding: .38rem .5rem; border-radius: 4px; cursor: pointer; }
+li:hover, li[aria-selected=true] { background: #e8effb; color: #264891; }

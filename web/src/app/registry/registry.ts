@@ -5,12 +5,13 @@ import { RouterLink } from '@angular/router';
 import { InventoryData, messageFor } from '../core/inventory-data';
 import type { Peripheral } from '../core/contracts/peripheral';
 import { PeripheralCard } from '../peripherals/peripheral-card';
+import { PeripheralIcon } from '../peripherals/peripheral-icon';
 import { RegistryState, collator, columns, computerModelText, deviceTypeText, filters, missing, setLocationTreeOpen,
   type Place } from './registry-state';
 import { Card } from './card';
 import { exportCards } from './xlsx-export';
 
-@Component({ selector: 'app-registry', imports: [FormsModule, NgTemplateOutlet, RouterLink, Card, PeripheralCard], templateUrl: './registry.html' })
+@Component({ selector: 'app-registry', imports: [FormsModule, NgTemplateOutlet, RouterLink, Card, PeripheralCard, PeripheralIcon], templateUrl: './registry.html' })
 export class Registry {
   readonly data = inject(InventoryData);
   readonly state = inject(RegistryState);

@@ -8,14 +8,17 @@
   @for (device of devices(); track device.id) {
     <div class="item-edit connected-device-row">
       <details [open]="!existingIds().has(device.id)">
-        <summary>{{ device.name || 'Новое устройство' }}</summary>
+        <summary><span class="peripheral-label"><span [appPeripheralIcon]="device.type"></span>{{ device.name || 'Новое устройство' }}</span></summary>
         <div class="form-grid">
           @for (field of fields; track field.key) {
-            <label>{{ field.label }}{{ field.required ? ' *' : '' }}
-              <input [value]="device[field.key]" [required]="!!field.required" [maxLength]="field.max"
-                [attr.list]="field.key === 'type' ? 'connected-device-types' : null"
-                (input)="update(device.id, field.key, $event.target.value)">
-            </label>
+            @if (field.key === 'type') {
+              <app-peripheral-type-picker [value]="device.type" (valueChange)="update(device.id, 'type', $event)" />
+            } @else {
+              <label>{{ field.label }}{{ field.required ? ' *' : '' }}
+                <input [value]="device[field.key]" [required]="!!field.required" [maxLength]="field.max"
+                  (input)="update(device.id, field.key, $event.target.value)">
+              </label>
+            }
           }
           @if (isMonitor(device.type)) {
             <app-monitor-fields [specs]="device.monitor" (specsChange)="updateMonitor(device.id, $event)" />
@@ -54,7 +57,4 @@
     <p class="actions"><span>{{ device.name }} · будет удалено при сохранении</span>
       <button type="button" (click)="restore(device)">Восстановить</button></p>
   }
-  <datalist id="connected-device-types">
-    @for (type of types; track type) { <option [value]="type"></option> }
-  </datalist>
 </section>

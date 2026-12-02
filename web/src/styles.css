@@ -274,6 +274,7 @@ tbody tr:hover { background: #f8faff; }
 .peripheral-list-button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
 .peripheral-editor { margin-bottom: 1rem; }
 .peripheral-search > input { width: min(100%, 32rem); }
+.peripheral-label { display: inline-flex; align-items: center; gap: .4rem; }
 .tree-icon-peripheral { background: #e0f2f0; color: #166459; }
 .tree-icon-peripheral::before { inset: 4px 3px; border-radius: 2px; border-top-width: 3px; }
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem .85rem; }

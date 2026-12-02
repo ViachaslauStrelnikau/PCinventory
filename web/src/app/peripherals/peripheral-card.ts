@@ -3,9 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { InventoryLocation } from '../../../../shared/location-directory.mjs';
 import type { AdapterMode } from '../core/contracts/inventory-types';
-import { isMonitor, monitorFields, monitorText, networkModes, peripheralTypes, validMonitorSpecs, validPeripheralIpv4,
+import { isMonitor, monitorFields, monitorText, networkModes, validMonitorSpecs, validPeripheralIpv4,
   type MonitorSpecs, type Peripheral, type PeripheralFields } from '../core/contracts/peripheral';
 import { MonitorFields } from './monitor-fields';
+import { PeripheralIcon } from './peripheral-icon';
+import { PeripheralTypePicker } from './peripheral-type-picker';
 import { InventoryData, messageFor } from '../core/inventory-data';
 import { collator } from '../registry/registry-state';
 
@@ -22,7 +24,7 @@ export function standalonePlacementText(location: InventoryLocation): string {
 
 @Component({
   selector: 'app-peripheral-card',
-  imports: [FormsModule, RouterLink, MonitorFields],
+  imports: [FormsModule, RouterLink, MonitorFields, PeripheralIcon, PeripheralTypePicker],
   templateUrl: './peripheral-card.html',
   styles: ':host { display: block; min-width: 0; }',
 })
@@ -39,7 +41,6 @@ export class PeripheralCard implements OnInit {
   readonly error = signal('');
   readonly confirming = signal(false);
   readonly canChange = computed(() => this.data.admin() && this.device()?.placement.kind !== 'CONNECTED');
-  readonly types = peripheralTypes;
   readonly networkModes = networkModes;
   readonly networkOptions = Object.entries(networkModes);
   readonly validIpv4 = validPeripheralIpv4;

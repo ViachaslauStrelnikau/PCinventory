@@ -1,14 +1,16 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { isMonitor, peripheralTypes, type MonitorSpecs, type Peripheral } from '../core/contracts/peripheral';
+import { isMonitor, type MonitorSpecs, type Peripheral } from '../core/contracts/peripheral';
 import { InventoryData } from '../core/inventory-data';
 import { collator } from '../registry/registry-state';
 import { MonitorFields } from './monitor-fields';
+import { PeripheralIcon } from './peripheral-icon';
+import { PeripheralTypePicker } from './peripheral-type-picker';
 
 type Field = 'name' | 'type' | 'manufacturer' | 'model' | 'inventoryNumber';
 
 @Component({
   selector: 'app-connected-peripheral-editor',
-  imports: [MonitorFields],
+  imports: [MonitorFields, PeripheralIcon, PeripheralTypePicker],
   templateUrl: './connected-peripheral-editor.html',
 })
 export class ConnectedPeripheralEditor {
@@ -18,7 +20,6 @@ export class ConnectedPeripheralEditor {
   readonly previous = input.required<readonly Peripheral[]>();
   readonly devicesChange = output<Peripheral[]>();
   readonly confirming = signal<string | null>(null);
-  readonly types = peripheralTypes;
   readonly isMonitor = isMonitor;
   readonly fields: readonly { key: Field; label: string; max: number; required?: boolean }[] = [
     { key: 'name', label: 'Имя', max: 255, required: true },
