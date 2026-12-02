@@ -11,10 +11,12 @@ import { RecordEditor } from '../core/record-editor';
 import { entryRows, RecordDetails } from '../core/record-details';
 import { dateText, missing } from '../registry/registry-state';
 import { PeripheralIcon } from '../peripherals/peripheral-icon';
+import { InventoryNumberConflict } from '../core/inventory-number-store';
+import { InventoryNumberWarning } from '../core/inventory-number-warning';
 
 const labels = { PENDING: 'Ожидает проверки', ACCEPTED: 'Принят', REJECTED: 'Отклонён' } as const;
 
-@Component({ imports: [FormsModule, RouterLink, NgTemplateOutlet, RecordEditor, RecordDetails, PeripheralIcon], templateUrl: './reports.html' })
+@Component({ imports: [FormsModule, RouterLink, NgTemplateOutlet, RecordEditor, RecordDetails, PeripheralIcon, InventoryNumberWarning], templateUrl: './reports.html' })
 export class Reports {
   readonly data = inject(InventoryData);
   readonly text = signal('');
@@ -36,6 +38,8 @@ export class Reports {
   readonly choices = signal<ReadonlySet<OptionalField>>(new Set());
   readonly peripheralSnapshot = signal<PeripheralReviewSnapshot | null>(null);
   readonly peripheralChoices = signal<ReadonlyMap<number, string>>(new Map());
+  readonly peripheralNumbers = signal<ReadonlyMap<number, string>>(new Map());
+  readonly numberConflict = signal<InventoryNumberConflict | null>(null);
   readonly addPeripheral = ADD_PERIPHERAL;
   readonly monitorText = monitorText;
   readonly peripheralRows = computed(() => {
@@ -122,6 +126,8 @@ export class Reports {
     this.choices.set(new Set());
     this.peripheralSnapshot.set(null);
     this.peripheralChoices.set(new Map());
+    this.peripheralNumbers.set(new Map());
+    this.numberConflict.set(null);
   }
 
   private async loadComparison(report: InventoryReport): Promise<void> {
@@ -161,6 +167,12 @@ export class Reports {
     if (choice) next.set(index, choice);
     else next.delete(index);
     this.peripheralChoices.set(next);
+    this.numberConflict.set(null);
+  }
+
+  setPeripheralNumber(index: number, number: string): void {
+    this.peripheralNumbers.update(current => new Map(current).set(index, number));
+    this.numberConflict.set(null);
   }
 
   async save(report: InventoryReport, entry: Entry): Promise<void> {
@@ -181,7 +193,7 @@ export class Reports {
     await this.perform(async () => {
       const snapshot = this.peripheralSnapshot();
       await this.data.review(report, this.card(), this.choices(), outcome,
-        snapshot ? { snapshot, decisions: this.peripheralChoices() } : undefined);
+        snapshot ? { snapshot, decisions: this.peripheralChoices(), numbers: this.peripheralNumbers() } : undefined);
       const processed = this.report();
       if (outcome === 'ACCEPTED' && processed) await this.loadComparison(processed);
       this.tab.set('processed');
@@ -193,13 +205,15 @@ export class Reports {
   private async perform(action: () => Promise<void>, outcome: 'ACCEPTED' | 'REJECTED' | null = null): Promise<void> {
     if (this.busy()) return;
     this.error.set('');
+    this.numberConflict.set(null);
     this.notice.set('');
     this.reviewing.set(outcome);
     this.busy.set(true);
     try {
       await action();
     } catch (error) {
-      this.error.set(messageFor(error));
+      if (error instanceof InventoryNumberConflict) this.numberConflict.set(error);
+      else this.error.set(messageFor(error));
     } finally {
       this.reviewing.set(null);
       this.busy.set(false);

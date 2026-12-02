@@ -46,6 +46,7 @@
           <a class="wide" routerLink="/directories">Добавить расположение в справочник</a>
         }
       </div>
+      <app-inventory-number-warning [conflict]="numberConflict()" />
       <div class="actions editor-actions">
         <button type="submit" class="primary" [class.is-spinning]="busy()" [disabled]="!form.valid || !ready(draft) || loading() || busy()">
           {{ busy() ? 'Сохранение…' : 'Сохранить' }}

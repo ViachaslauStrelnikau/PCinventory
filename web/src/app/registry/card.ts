@@ -9,8 +9,10 @@ import { RecordDetails } from '../core/record-details';
 import { ConnectedPeripherals } from '../peripherals/connected-peripherals';
 import { ConnectedPeripheralEditor } from '../peripherals/connected-peripheral-editor';
 import { dateText, stateLabels } from './registry-state';
+import { InventoryNumberConflict } from '../core/inventory-number-store';
+import { InventoryNumberWarning } from '../core/inventory-number-warning';
 
-@Component({ selector: 'app-computer-card', imports: [RouterLink, RecordEditor, RecordDetails, ConnectedPeripherals, ConnectedPeripheralEditor], templateUrl: './card.html' })
+@Component({ selector: 'app-computer-card', imports: [RouterLink, RecordEditor, RecordDetails, ConnectedPeripherals, ConnectedPeripheralEditor, InventoryNumberWarning], templateUrl: './card.html' })
 export class Card implements OnInit {
   readonly data = inject(InventoryData);
   private readonly router = inject(Router);
@@ -36,6 +38,8 @@ export class Card implements OnInit {
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly numberConflict = signal<InventoryNumberConflict | null>(null);
+  readonly confirmingRelease = signal(false);
   readonly notice = signal('');
   readonly confirming = signal(false);
   readonly dateText = dateText;
@@ -51,6 +55,8 @@ export class Card implements OnInit {
     this.id.set(id);
     this.card.set(null);
     this.confirming.set(false);
+    this.confirmingRelease.set(false);
+    this.numberConflict.set(null);
     this.error.set('');
     this.notice.set('');
     this.draft.set(id ? null : manualEntry());
@@ -99,6 +105,7 @@ export class Card implements OnInit {
 
   cancel(): void {
     this.error.set('');
+    this.numberConflict.set(null);
     this.draft.set(null);
     if (!this.id()) void this.router.navigateByUrl('/computers');
   }
@@ -142,15 +149,26 @@ export class Card implements OnInit {
     });
   }
 
+  async releaseNumber(card: ComputerDocument): Promise<void> {
+    await this.perform(async () => {
+      await this.data.releaseArchivedInventoryNumber(card);
+      this.confirmingRelease.set(false);
+      await this.load();
+      this.notice.set('Инвентарный номер освобождён.');
+    });
+  }
+
   private async perform(action: () => Promise<void>): Promise<void> {
     if (this.busy()) return;
     this.error.set('');
+    this.numberConflict.set(null);
     this.notice.set('');
     this.busy.set(true);
     try {
       await action();
     } catch (error) {
-      this.error.set(messageFor(error));
+      if (error instanceof InventoryNumberConflict) this.numberConflict.set(error);
+      else this.error.set(messageFor(error));
     } finally {
       this.busy.set(false);
     }

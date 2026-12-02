@@ -9,6 +9,8 @@ import { MonitorFields } from './monitor-fields';
 import { PeripheralIcon } from './peripheral-icon';
 import { PeripheralTypePicker } from './peripheral-type-picker';
 import { InventoryData, messageFor } from '../core/inventory-data';
+import { InventoryNumberConflict } from '../core/inventory-number-store';
+import { InventoryNumberWarning } from '../core/inventory-number-warning';
 import { collator } from '../registry/registry-state';
 
 const emptyDraft = {
@@ -24,7 +26,7 @@ export function standalonePlacementText(location: InventoryLocation): string {
 
 @Component({
   selector: 'app-peripheral-card',
-  imports: [FormsModule, RouterLink, MonitorFields, PeripheralIcon, PeripheralTypePicker],
+  imports: [FormsModule, RouterLink, MonitorFields, PeripheralIcon, PeripheralTypePicker, InventoryNumberWarning],
   templateUrl: './peripheral-card.html',
   styles: ':host { display: block; min-width: 0; }',
 })
@@ -39,6 +41,7 @@ export class PeripheralCard implements OnInit {
   readonly draft = signal<typeof emptyDraft | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly numberConflict = signal<InventoryNumberConflict | null>(null);
   readonly confirming = signal(false);
   readonly canChange = computed(() => this.data.admin() && this.device()?.placement.kind !== 'CONNECTED');
   readonly networkModes = networkModes;
@@ -96,6 +99,7 @@ export class PeripheralCard implements OnInit {
 
   cancelEdit(): void {
     this.error.set('');
+    this.numberConflict.set(null);
     this.draft.set(null);
     if (!this.device()) this.closed.emit();
   }
@@ -113,12 +117,14 @@ export class PeripheralCard implements OnInit {
     };
     this.busy.set(true);
     this.error.set('');
+    this.numberConflict.set(null);
     try {
       const id = await this.data.savePeripheral(fields, this.previous);
       this.draft.set(null);
       this.saved.emit({ ...fields, id });
     } catch (error) {
-      this.error.set(messageFor(error));
+      if (error instanceof InventoryNumberConflict) this.numberConflict.set(error);
+      else this.error.set(messageFor(error));
     } finally {
       this.busy.set(false);
     }

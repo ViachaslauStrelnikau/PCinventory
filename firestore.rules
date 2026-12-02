@@ -274,7 +274,9 @@ service cloud.firestore {
       let previous = exists(path) ? get(path).data : {};
       // lastReportId must have changed in this commit, even for inconsistent old data.
       return matchesAcceptedReport(card, report, reportId, previous)
-        && previous.get('lastReportId', null) != reportId;
+        && previous.get('lastReportId', null) != reportId
+        && proposedInventoryNumberAvailable(report.get('correction', report).assignment.get('inventoryNumber', ''),
+          card.inventoryNumber, report.deviceId);
     }
 
     function unchangedComputer(deviceId) {
@@ -289,10 +291,10 @@ service cloud.firestore {
     function validManualCard(card, deviceId) {
       let required = hardwareKeys().concat(assignmentKeys()).concat(cardMetadataKeys());
       return card.deviceId == deviceId && deviceId.matches('^manual-' + uuidPattern() + '$')
-        && card.identitySource == 'MANUAL' && card.agentVersion == 'manual'
-        && card.schemaVersion is int && card.schemaVersion == 1
-        && card.status == 'ACTIVE' && card.lastReportId == null && card.lastInventoryAt == null
-        && card.keys().toSet().difference(['deviceType'].toSet()) == required.toSet()
+        && card.identitySource == 'MANUAL' && card.agentVersion == 'manual' && card.schemaVersion is int
+        && card.schemaVersion == 1 && card.status == 'ACTIVE'
+        && card.lastReportId == null && card.lastInventoryAt == null
+        && card.keys().removeAll(['deviceType']).toSet() == required.toSet()
         && validAssignmentAudit(card) && validComputerAssignment(card) && validHardwareValues(card);
     }
 
@@ -465,27 +467,137 @@ service cloud.firestore {
           && (!isMonitorType(type) || reviewed.peripheralScan.get('monitorDetection', false) == true)));
     }
 
+    function inventoryNumberKey(value) {
+      let trimmed = value.replace('^[\\s\\p{Z}\\x{000B}\\x{FEFF}]+|[\\s\\p{Z}\\x{000B}\\x{FEFF}]+$', '').lower();
+      let normalized = trimmed.matches('(?s).*[А-ЯЁІЎ].*') ? lowerCyrillicNumber(trimmed) : trimmed;
+      return normalized == '' ? '' : 'n-' + normalized.replace('%', '%25').replace('/', '%2f');
+    }
+
+    function lowerCyrillicNumber(value) {
+      return value.replace('А', 'а').replace('Б', 'б').replace('В', 'в').replace('Г', 'г').replace('Д', 'д')
+        .replace('Е', 'е').replace('Ё', 'ё').replace('Ж', 'ж').replace('З', 'з').replace('И', 'и')
+        .replace('Й', 'й').replace('К', 'к').replace('Л', 'л').replace('М', 'м').replace('Н', 'н')
+        .replace('О', 'о').replace('П', 'п').replace('Р', 'р').replace('С', 'с').replace('Т', 'т')
+        .replace('У', 'у').replace('Ф', 'ф').replace('Х', 'х').replace('Ц', 'ц').replace('Ч', 'ч')
+        .replace('Ш', 'ш').replace('Щ', 'щ').replace('Ъ', 'ъ').replace('Ы', 'ы').replace('Ь', 'ь')
+        .replace('Э', 'э').replace('Ю', 'ю').replace('Я', 'я').replace('І', 'і').replace('Ў', 'ў');
+    }
+
+    function numberPath(key) {
+      return /databases/$(database)/documents/inventoryNumbers/$(key);
+    }
+
+    function numberOwnerPath(owner) {
+      return /databases/$(database)/documents/$(owner.kind)/$(owner.id);
+    }
+
+    function validNumberOwner(owner) {
+      return owner is map && owner.keys().hasOnly(['kind', 'id'])
+        && (owner.kind == 'peripherals' ? validUuid(owner.id)
+          : owner.kind == 'computers' && owner.id.matches('^(smbios|local|manual)-' + uuidPattern() + '$'));
+    }
+
+    function inventoryNumberSettings() {
+      return /databases/$(database)/documents/settings/inventoryNumbers;
+    }
+
+    function checkedInventoryNumberChange(kind, id, before, after) {
+      let oldKey = inventoryNumberKey(before);
+      let newKey = inventoryNumberKey(after);
+      return oldKey == newKey || (get(inventoryNumberSettings()).data.ready == true
+        && (oldKey == '' || !existsAfter(numberPath(oldKey)))
+        && (newKey == '' || getAfter(numberPath(newKey)).data.owner == {'kind': kind, 'id': id}));
+    }
+
+    function inventoryNumberChange(kind, id, before, after) {
+      return before == after || !exists(inventoryNumberSettings()) || checkedInventoryNumberChange(kind, id, before, after);
+    }
+
+    function initialInventoryNumber(kind, id, number) {
+      return number == '' || !exists(inventoryNumberSettings()) || (get(inventoryNumberSettings()).data.ready == true
+        && getAfter(numberPath(inventoryNumberKey(number))).data.owner == {'kind': kind, 'id': id});
+    }
+
+    function manualCardNumber(card, deviceId) {
+      return card.inventoryNumber == '' || !exists(inventoryNumberSettings()) ? validManualCard(card, deviceId)
+        : newNumberedManualCard(deviceId, inventoryNumberKey(card.inventoryNumber));
+    }
+
+    // The reservation write validates the full manual card in the same commit.
+    function newNumberedManualCard(deviceId, key) {
+      let path = numberPath(key);
+      return key != '' && get(inventoryNumberSettings()).data.ready == true && !exists(path)
+        && getAfter(path).data.owner == {'kind': 'computers', 'id': deviceId};
+    }
+
+    function validNewManualOwner(owner) {
+      return owner.kind != 'computers' || !owner.id.matches('^manual-.*$') || exists(computerPath(owner.id))
+        || validManualCard(getAfter(computerPath(owner.id)).data, owner.id);
+    }
+
+    function proposedInventoryNumberAvailable(proposed, applied, deviceId) {
+      return proposed == '' || proposed == applied || !exists(inventoryNumberSettings())
+        || proposedInventoryNumberAvailableAfter(inventoryNumberKey(proposed), deviceId);
+    }
+
+    function proposedInventoryNumberAvailableAfter(key, deviceId) {
+      return key == '' || !existsAfter(numberPath(key))
+        || getAfter(numberPath(key)).data.owner == {'kind': 'computers', 'id': deviceId};
+    }
+
+    match /settings/inventoryNumbers {
+      allow get: if hasEnabledRole('ADMIN');
+    }
+
+    match /inventoryNumbers/{key} {
+      allow get: if hasEnabledRole('ADMIN');
+      allow create: if hasEnabledRole('ADMIN') && key.matches('(?s)^n-.+$')
+        && request.resource.data.keys().hasOnly(['owner']) && validNumberOwner(request.resource.data.owner)
+        && validNewManualOwner(request.resource.data.owner);
+      allow delete: if hasEnabledRole('ADMIN') && validNumberOwner(resource.data.owner)
+        && (!existsAfter(numberOwnerPath(resource.data.owner))
+          || inventoryNumberKey(getAfter(numberOwnerPath(resource.data.owner)).data.inventoryNumber) != key);
+    }
+
+    match /inventoryNumberReleases/{id} {
+      allow get, list: if hasEnabledRole('ADMIN');
+      allow create: if hasEnabledRole('ADMIN') && validUuid(id)
+        && request.resource.data.keys().hasOnly(['key', 'number', 'owner', 'name', 'releasedBy', 'releasedAt'])
+        && validNumberOwner(request.resource.data.owner) && nonBlank(request.resource.data.name, 255)
+        && nonBlank(request.resource.data.number, 256)
+        && request.resource.data.key == inventoryNumberKey(request.resource.data.number)
+        && request.resource.data.releasedBy == request.auth.uid && request.resource.data.releasedAt == request.time;
+    }
+
     match /peripherals/{id} {
       allow get, list: if canReadComputers();
       allow create, update: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched()
         && request.resource.data.keys().toSet().difference(['observation', 'monitor'].toSet())
           == ['name', 'type', 'manufacturer', 'model', 'inventoryNumber', 'placement'].toSet()
         && validPeripheralFields(request.resource.data) && validPeripheralPlacement(request.resource.data.placement)
-        && validPeripheralObservation(request.resource.data, resource == null ? {} : resource.data);
-      allow delete: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched();
+        && validPeripheralObservation(request.resource.data, resource == null ? {} : resource.data)
+        && inventoryNumberChange('peripherals', id, resource == null ? '' : resource.data.inventoryNumber,
+          request.resource.data.inventoryNumber);
+      allow delete: if hasEnabledRole('ADMIN') && validUuid(id) && directoryTouched()
+        && inventoryNumberChange('peripherals', id, resource.data.inventoryNumber, '');
     }
 
     match /computers/{deviceId} {
       allow get, list: if canReadComputers();
       allow create: if hasEnabledRole('ADMIN') && directoryVersioned()
-        && (request.resource.data.identitySource == 'MANUAL' ? validManualCard(request.resource.data, deviceId)
-          : linkedAcceptance(deviceId, request.resource.data, null));
+        && (request.resource.data.identitySource == 'MANUAL' ? manualCardNumber(request.resource.data, deviceId)
+          : initialInventoryNumber('computers', deviceId, request.resource.data.inventoryNumber)
+            && linkedAcceptance(deviceId, request.resource.data, null));
       allow update: if hasEnabledRole('ADMIN')
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['building', 'floor', 'room'])
           || directoryVersioned())
-        && (independentCardUpdate(request.resource.data, resource.data)
-          || linkedAcceptance(deviceId, request.resource.data, resource.data));
-      allow delete: if hasEnabledRole('ADMIN') && resource.data.status == 'RETIRED' && directoryVersioned();
+        && (resource.data.inventoryNumber == request.resource.data.inventoryNumber
+          || inventoryNumberChange('computers', deviceId, resource.data.inventoryNumber, request.resource.data.inventoryNumber))
+        && (resource.data.lastReportId == request.resource.data.lastReportId
+          ? independentCardUpdate(request.resource.data, resource.data)
+          : linkedAcceptance(deviceId, request.resource.data, resource.data));
+      allow delete: if hasEnabledRole('ADMIN') && resource.data.status == 'RETIRED' && directoryVersioned()
+        && inventoryNumberChange('computers', deviceId, resource.data.inventoryNumber, '');
     }
   }
 }

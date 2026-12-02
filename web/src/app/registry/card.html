@@ -12,18 +12,35 @@
     }
   </div>
   @if (card(); as record) {
-    @if (data.admin() && !draft() && !confirming()) {
+    @if (data.admin() && !draft() && !confirming() && !confirmingRelease()) {
       <div class="actions">
         <button type="button" (click)="edit()" [disabled]="busy() || loading()">Редактировать</button>
         <button type="button" (click)="changeStatus(record)" [class.is-spinning]="busy() && !loading()" [disabled]="busy() || loading()">
           {{ busy() && !loading() ? (record.status === 'RETIRED' ? 'Восстановление…' : 'Архивация…') : record.status === 'RETIRED' ? 'Восстановить' : 'Архивировать' }}
         </button>
-        @if (record.status === 'RETIRED') { <button type="button" class="danger-text" (click)="confirming.set(true)" [disabled]="busy()">Удалить из архива</button> }
+        @if (record.status === 'RETIRED') {
+          @if (record.inventoryNumber) {
+            <button type="button" (click)="confirmingRelease.set(true)" [disabled]="busy() || loading()">Освободить номер</button>
+          }
+          <button type="button" class="danger-text" (click)="confirming.set(true)" [disabled]="busy()">Удалить из архива</button>
+        }
       </div>
     }
   }
 </header>
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (confirmingRelease() && card(); as record) {
+  <section class="panel section" aria-labelledby="release-number-heading">
+    <h2 id="release-number-heading">Освободить номер {{ record.inventoryNumber }}?</h2>
+    <p>Карточка останется в архиве. Номер можно будет присвоить другому устройству.</p>
+    <div class="actions">
+      <button type="button" (click)="confirmingRelease.set(false)" [disabled]="busy()">Отмена</button>
+      <button type="button" class="primary" (click)="releaseNumber(record)" [disabled]="busy()" [class.is-spinning]="busy()">
+        Подтвердить освобождение
+      </button>
+    </div>
+  </section>
+}
 @if (notice() && !error()) { <p class="notice success" role="status">{{ notice() }}</p> }
 @if (confirming()) {
   @if (card(); as record) {
@@ -52,6 +69,7 @@
         <p class="is-spinning muted" role="status">Загрузка периферии…</p>
       }
     }
+    <app-inventory-number-warning [conflict]="numberConflict()" />
   </app-record-editor>
 } @else if (loading()) {
   <p role="status" class="panel empty is-spinning">Загрузка карточки…</p>

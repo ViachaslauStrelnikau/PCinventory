@@ -126,6 +126,12 @@
                           }
                         </select>
                       </label>
+                      @if (peripheralChoices().get(row.index) === addPeripheral) {
+                        <label>Инвентарный номер для «{{ row.device.name }}»
+                          <input maxlength="256" [ngModel]="peripheralNumbers().get(row.index) ?? row.device.inventoryNumber"
+                            (ngModelChange)="setPeripheralNumber(row.index, $event)" [disabled]="busy()">
+                        </label>
+                      }
                     </div>
                   } @empty {
                     <p class="muted">Отчёт не содержит обнаруженных устройств.</p>
@@ -142,6 +148,15 @@
                 <p class="muted">Агент не передал сведения о периферии. Карточки устройств сохранят текущие данные.</p>
               }
             </section>
+            <app-inventory-number-warning [conflict]="numberConflict()">
+              @if (numberConflict()?.target === next.hardware.hostname) {
+                <div class="actions">
+                  <button type="button" (click)="draft.set(next); numberConflict.set(null)">Исправить номер в отчёте</button>
+                </div>
+              } @else {
+                <p>Исправьте номер в строке устройства или выберите «Пропустить строку».</p>
+              }
+            </app-inventory-number-warning>
             @if (rejectConfirmation()) {
               <div class="notice warning"><p>Отклонить этот отчёт?</p><div class="actions">
                 <button type="button" (click)="rejectConfirmation.set(false)" [disabled]="busy()">Отмена</button>

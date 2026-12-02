@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import pendingFixture from '../../contracts/fixtures/pending-report.json' with { type: 'json' };
 import { locationId } from '../../shared/location-directory.mjs';
+import { inventoryNumberKey } from '../../shared/inventory-numbers.mjs';
 
 const projectId = 'demo-pcinventory';
 const collectorId = 'test-collector';
@@ -673,6 +674,82 @@ function manualCard(report) {
     lastInventoryAt: null,
   };
 }
+
+test('one inventory number is shared across computers, peripherals and archive until released', async () => {
+  await seed({ 'settings/inventoryNumbers': { ready: true } });
+  const pending = await submit({ ...submission(), assignment: { ...pendingFixture.assignment, inventoryNumber: ' ПК/001% ' } });
+  const number = 'пк/001%';
+  const key = inventoryNumberKey(number);
+  const reserve = (db, kind, id) => [doc(db, 'inventoryNumbers', key), { owner: { kind, id } }];
+  const card = { ...manualCard(pending), inventoryNumber: ' ПК/001% ' };
+  const manual = doc(admin, cardPath(manualId));
+  const other = 'manual-' + randomUUID();
+  await assertFails(setDoc(manual, card));
+  const makeCard = id => {
+    const batch = writeBatch(admin);
+    batch.set(doc(admin, cardPath(id)), { ...card, deviceId: id });
+    batch.set(...reserve(admin, 'computers', id));
+    return batch.commit();
+  };
+  const results = await Promise.allSettled([makeCard(manualId), makeCard(other)]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1,
+    results.filter(result => result.status === 'rejected').map(result => result.reason.message).join('\n'));
+  const winner = results[0].status === 'fulfilled' ? manualId : other;
+  const winnerRef = doc(admin, cardPath(winner));
+  const assignmentAudit = () => ({ assignmentUpdatedAt: serverTimestamp(), assignmentUpdatedBy: adminId });
+  await assertSucceeds(updateDoc(winnerRef, { status: 'RETIRED', ...assignmentAudit() }));
+  await assertFails(deleteDoc(doc(admin, 'inventoryNumbers', key)));
+  await assertFails(commitReview(pending, acceptedCard(pending)));
+  await assertFails(commitReview(pending, { ...acceptedCard(pending), inventoryNumber: '' }));
+  assert.equal((await getDocFromServer(doc(admin, reportPath(firstId)))).get('status'), 'PENDING');
+
+  const peripheralId = randomUUID();
+  const peripheral = doc(admin, 'peripherals', peripheralId);
+  const newPeripheral = () => {
+    const batch = writeBatch(admin);
+    batch.set(peripheral, { name: 'Monitor', type: 'Монитор', inventoryNumber: 'ПК/001%', model: '', manufacturer: '',
+      placement: { kind: 'STANDALONE', location: { building: 'Корпус А', floor: '2', room: '' },
+        hostname: '', networkMode: 'UNKNOWN', ipv4: '' } });
+    batch.set(...reserve(admin, 'peripherals', peripheralId));
+    batch.set(doc(admin, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertFails(newPeripheral());
+  await assertFails(updateDoc(winnerRef, { inventoryNumber: '', ...assignmentAudit() }));
+  const release = writeBatch(admin);
+  release.update(winnerRef, { inventoryNumber: '', ...assignmentAudit() });
+  release.delete(doc(admin, 'inventoryNumbers', key));
+  const releaseLog = doc(admin, 'inventoryNumberReleases', randomUUID());
+  release.set(releaseLog, { key, number: ' ПК/001% ', name: card.hostname,
+    owner: { kind: 'computers', id: winner }, releasedBy: adminId, releasedAt: serverTimestamp() });
+  await assertSucceeds(release.commit());
+  assert.equal((await getDocFromServer(winnerRef)).get('status'), 'RETIRED');
+  await assertFails(deleteDoc(releaseLog));
+  await assertSucceeds(newPeripheral());
+  await assertFails(commitReview(pending, acceptedCard(pending)));
+  assert.equal((await getDocFromServer(doc(admin, 'inventoryNumbers', key))).get('owner.id'), peripheralId);
+});
+
+test('accepts a report with a numbered computer and all twelve numbered peripherals', async () => {
+  await seed({ 'settings/inventoryNumbers': { ready: true } });
+  const devices = Array.from({ length: 12 }, (_, index) => ({ name: 'Printer ' + index, type: 'Принтер',
+    manufacturer: '', model: '', inventoryNumber: 'P-' + index, localId: 'pnp:printer-' + index }));
+  const pending = await submit({ ...submission(), peripheralScan: { status: 'COMPLETE', devices } });
+  const batch = writeBatch(admin);
+  batch.set(doc(admin, cardPath(deviceId)), acceptedCard(pending));
+  batch.set(doc(admin, 'inventoryNumbers', inventoryNumberKey(pending.assignment.inventoryNumber)), {
+    owner: { kind: 'computers', id: deviceId },
+  });
+  batch.update(doc(admin, reportPath(firstId)), review());
+  batch.set(doc(admin, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
+  for (const { localId, ...fields } of devices) {
+    const id = randomUUID();
+    batch.set(doc(admin, 'peripherals', id), { ...fields, placement: { kind: 'CONNECTED', computerId: deviceId },
+      observation: { reportId: firstId, localId, status: 'DETECTED' } });
+    batch.set(doc(admin, 'inventoryNumbers', inventoryNumberKey(fields.inventoryNumber)), { owner: { kind: 'peripherals', id } });
+  }
+  await assertSucceeds(batch.commit());
+});
 
 test('admin creates, archives, restores and finally purges a card', async () => {
   const pending = await submit();

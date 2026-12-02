@@ -45,7 +45,7 @@ export function missingPeripherals(scan: PeripheralScan, cards: readonly Periphe
 }
 
 export function peripheralReviewChanges(scan: PeripheralScan, cards: readonly Peripheral[], decisions: PeripheralDecisions,
-    reportId: string, computerId: string): Peripheral[] {
+    reportId: string, computerId: string, numbers?: ReadonlyMap<number, string>): Peripheral[] {
   const error = peripheralReviewError(scan, cards, decisions);
   if (error) throw new Error(error);
   const changes = missingPeripherals(scan, cards, decisions).map(card => ({
@@ -61,7 +61,8 @@ export function peripheralReviewChanges(scan: PeripheralScan, cards: readonly Pe
       heightPx: existing.monitor?.heightPx ?? fields.monitor.heightPx,
     } : existing?.monitor;
     return existing ? { ...existing, ...(monitor ? { monitor } : {}), observation }
-      : { ...fields, id: crypto.randomUUID(), placement: { kind: 'CONNECTED', computerId }, observation };
+      : { ...fields, inventoryNumber: numbers?.get(index)?.trim() ?? fields.inventoryNumber,
+          id: crypto.randomUUID(), placement: { kind: 'CONNECTED', computerId }, observation };
   });
   return [...changes, ...detected];
 }

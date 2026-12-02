@@ -3,8 +3,12 @@ import type { FirebaseOptions } from 'firebase/app';
 
 export type WebFirebaseOptions = FirebaseOptions & { restoreOAuthClientId?: string };
 
+declare const PCINVENTORY_LOCAL_FIRESTORE_PORT: number | undefined;
+declare const PCINVENTORY_LOCAL_AUTH_PORT: number | undefined;
+
 export const localFirestoreHost = '127.0.0.1';
-export const localFirestorePort = 8080;
+export const localFirestorePort = typeof PCINVENTORY_LOCAL_FIRESTORE_PORT === 'number' ? PCINVENTORY_LOCAL_FIRESTORE_PORT : 8080;
+export const localAuthPort = typeof PCINVENTORY_LOCAL_AUTH_PORT === 'number' ? PCINVENTORY_LOCAL_AUTH_PORT : 9099;
 
 export const firebaseOptions = new InjectionToken<WebFirebaseOptions | null>('Firebase web configuration');
 

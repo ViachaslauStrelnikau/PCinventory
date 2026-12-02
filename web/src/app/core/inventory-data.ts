@@ -7,13 +7,15 @@ import { Timestamp, collection, connectFirestoreEmulator, doc, getDoc, getDocs, 
   runTransaction, serverTimestamp, setDoc } from 'firebase/firestore/lite';
 import type { DocumentData, Firestore } from 'firebase/firestore/lite';
 import type { InventoryLocation } from '../../../../shared/location-directory.mjs';
+import { inventoryNumberKey } from '../../../../shared/inventory-numbers.mjs';
 import { changeDirectory, directoryVersion, indexLocation, listLocations, loadDirectory, resolveCardLocation, touchDirectory, type DirectoryCommand } from './directory-store';
 import { readComputer, readReport } from './contracts/inventory-contract';
 import type { Assignment, ComputerDocument, ContractTimestamp, Hardware, InventoryReport } from './contracts/inventory-types';
 import type { Peripheral, PeripheralFields } from './contracts/peripheral';
 import { peripheralReviewChanges, type PeripheralDecisions } from './peripheral-review';
 import { meetsPasswordPolicy, passwordHint } from './password-policy';
-import { firebaseOptions, localFirebase, localFirestoreHost, localFirestorePort } from './firebase-environment';
+import { firebaseOptions, localAuthPort, localFirebase, localFirestoreHost, localFirestorePort } from './firebase-environment';
+import { InventoryNumberConflict, InventoryNumbersNotReady, planInventoryNumbers } from './inventory-number-store';
 
 export const optionalFields = { inventoryNumber: 'Инвентарный №', employeeName: 'ФИО сотрудника',
   department: 'Подразделение', comment: 'Примечание' } as const;
@@ -47,7 +49,7 @@ function compareTimes(a: ContractTimestamp, b: ContractTimestamp): number {
 export class InventoryError extends Error {}
 
 export function messageFor(error: unknown): string {
-  if (error instanceof InventoryError) return error.message;
+  if (error instanceof InventoryError || error instanceof InventoryNumberConflict || error instanceof InventoryNumbersNotReady) return error.message;
   if (error instanceof TypeError && error.message.startsWith('Invalid inventory data')) {
     const field = error.message.split(': ').at(-1);
     const fields: Record<string, string> = {
@@ -152,7 +154,7 @@ export class InventoryData {
     this.auth = initializeAuth(app, { persistence: inMemoryPersistence });
     this.db = getFirestore(app);
     if (localFirebase) {
-      connectAuthEmulator(this.auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectAuthEmulator(this.auth, 'http://127.0.0.1:' + localAuthPort, { disableWarnings: true });
       connectFirestoreEmulator(this.db, localFirestoreHost, localFirestorePort);
     }
   }
@@ -322,7 +324,7 @@ export class InventoryData {
   }
 
   async savePeripheral(fields: PeripheralFields, previous: Peripheral | null): Promise<string> {
-    const { db } = this.adminConnection();
+    const { db, session } = this.adminConnection();
     const id = previous?.id ?? crypto.randomUUID();
     const ref = doc(db, 'peripherals', id);
     const versionRef = directoryVersion(db);
@@ -345,6 +347,9 @@ export class InventoryData {
         const computer = await transaction.get(doc(db, 'computers', placement.computerId));
         if (!computer.exists()) throw new InventoryError('Компьютер больше не существует. Выберите другой ПК.');
       }
+      const numbers = await planInventoryNumbers(transaction, db, [{ kind: 'peripherals', id, name: fields.name,
+        before: previous?.inventoryNumber, after: fields.inventoryNumber }], session.uid);
+      numbers();
       touchDirectory(transaction, db);
       transaction.set(ref, { ...fields });
     });
@@ -352,11 +357,14 @@ export class InventoryData {
   }
 
   async deletePeripheral(seen: Peripheral): Promise<void> {
-    const { db } = this.adminConnection();
+    const { db, session } = this.adminConnection();
     const ref = doc(db, 'peripherals', seen.id);
     await runTransaction(db, async transaction => {
       const current = (await transaction.get(ref)).data();
       sameVersion(current ? { ...current, id: seen.id } : null, seen);
+      const numbers = await planInventoryNumbers(transaction, db, [{ kind: 'peripherals', id: seen.id,
+        name: seen.name, before: seen.inventoryNumber }], session.uid);
+      numbers();
       touchDirectory(transaction, db);
       transaction.delete(ref);
     });
@@ -445,7 +453,10 @@ export class InventoryData {
     await runTransaction(db, async transaction => {
       const ref = doc(db, 'computers', id);
       if ((await transaction.get(ref)).exists()) throw new InventoryError('Идентификатор занят. Повторите сохранение.');
+      const numbers = await planInventoryNumbers(transaction, db, [{ kind: 'computers', id, name: card.hostname,
+        after: card.inventoryNumber }], session.uid);
       await indexLocation(transaction, db, card, true).catch(directoryError);
+      numbers();
       transaction.set(ref, { ...card, assignmentUpdatedAt: serverTimestamp() });
     });
     await this.refreshCards();
@@ -482,8 +493,14 @@ export class InventoryData {
       }));
       const updates = { ...entry.hardware, ...requiredAssignment(entry.assignment) };
       readComputer({ ...seen, ...updates });
+      const numbers = await planInventoryNumbers(transaction, db, [
+        { kind: 'computers', id: seen.deviceId, name: updates.hostname, before: seen.inventoryNumber, after: updates.inventoryNumber },
+        ...changes.map(({ device }) => ({ kind: 'peripherals' as const, id: device.id, name: device.name,
+          before: previousById.get(device.id)?.inventoryNumber, after: nextById.get(device.id)?.inventoryNumber })),
+      ], session.uid);
       const moved = seen.building !== updates.building || seen.floor !== updates.floor || seen.room !== updates.room;
       await indexLocation(transaction, db, entry.assignment, moved).catch(directoryError);
+      numbers();
       for (const change of changes) {
         const { id, observation, ...fields } = change.device;
         if (!nextById.has(id)) transaction.delete(change.ref);
@@ -507,8 +524,24 @@ export class InventoryData {
     await this.refreshCards();
   }
 
+  async releaseArchivedInventoryNumber(seen: ComputerDocument): Promise<void> {
+    const { db, session } = this.adminConnection();
+    const ref = doc(db, 'computers', seen.deviceId);
+    await runTransaction(db, async transaction => {
+      sameVersion(decode((await transaction.get(ref)).data()), this.originalCards.get(seen) ?? seen);
+      if (seen.status !== 'RETIRED' || !seen.inventoryNumber.trim()) {
+        throw new InventoryError('Освободить номер этой карточки нельзя.');
+      }
+      const numbers = await planInventoryNumbers(transaction, db, [{ kind: 'computers', id: seen.deviceId,
+        name: seen.hostname, before: seen.inventoryNumber }], session.uid);
+      numbers();
+      transaction.update(ref, { inventoryNumber: '', assignmentUpdatedAt: serverTimestamp(), assignmentUpdatedBy: session.uid });
+    });
+    await this.refreshCards();
+  }
+
   async purge(seen: ComputerDocument): Promise<void> {
-    const { db } = this.adminConnection();
+    const { db, session } = this.adminConnection();
     const ref = doc(db, 'computers', seen.deviceId);
     const versionRef = directoryVersion(db);
     const version = (await getDoc(versionRef)).get('updatedAt');
@@ -518,6 +551,9 @@ export class InventoryData {
       sameVersion(decode((await transaction.get(versionRef)).get('updatedAt')), decode(version));
       sameVersion(decode((await transaction.get(ref)).data()), this.originalCards.get(seen) ?? seen);
       if (seen.status !== 'RETIRED') throw new InventoryError('Сначала архивируйте карточку.');
+      const numbers = await planInventoryNumbers(transaction, db, [{ kind: 'computers', id: seen.deviceId,
+        name: seen.hostname, before: seen.inventoryNumber }], session.uid);
+      numbers();
       transaction.delete(ref);
       touchDirectory(transaction, db);
     });
@@ -538,13 +574,15 @@ export class InventoryData {
   }
 
   async review(seen: InventoryReport, seenCard: ComputerDocument | null, selected: ReadonlySet<OptionalField>,
-      status: 'ACCEPTED' | 'REJECTED', peripheralReview?: { snapshot: PeripheralReviewSnapshot; decisions: PeripheralDecisions }): Promise<void> {
+      status: 'ACCEPTED' | 'REJECTED', peripheralReview?: { snapshot: PeripheralReviewSnapshot; decisions: PeripheralDecisions;
+        numbers: ReadonlyMap<number, string> }): Promise<void> {
     const { db, session } = this.adminConnection();
     const location = effective(seen).assignment;
     const scan = status === 'ACCEPTED' ? seen.peripheralScan : undefined;
     if (scan && !peripheralReview) throw new InventoryError('Загрузите сравнение периферии перед принятием отчёта.');
     const peripheralChanges = scan && peripheralReview
-      ? peripheralReviewChanges(scan, peripheralReview.snapshot.cards, peripheralReview.decisions, seen.reportId, seen.deviceId) : [];
+      ? peripheralReviewChanges(scan, peripheralReview.snapshot.cards, peripheralReview.decisions, seen.reportId, seen.deviceId,
+          peripheralReview.numbers) : [];
     await runTransaction(db, async transaction => {
       const ref = doc(db, 'inventoryReports', seen.reportId);
       sameVersion(decode((await transaction.get(ref)).data()), seen);
@@ -558,8 +596,20 @@ export class InventoryData {
         if (scan && peripheralReview) {
           sameVersion(decode((await transaction.get(directoryVersion(db))).get('updatedAt')), peripheralReview.snapshot.version);
         }
+        const card = this.acceptedCard(seen, original, selected, session.uid);
+        const previousDevices = new Map(peripheralReview?.snapshot.cards.map(device => [device.id, device]));
+        const proposedNumber = location.inventoryNumber ?? '';
+        const proposedPc = { kind: 'computers' as const, id: seen.deviceId, name: card['hostname'] as string };
+        const numbers = await planInventoryNumbers(transaction, db, [
+          { ...proposedPc, before: original?.inventoryNumber, after: card['inventoryNumber'] },
+          ...(inventoryNumberKey(proposedNumber) !== inventoryNumberKey(card['inventoryNumber']) && proposedNumber.trim()
+            ? [{ ...proposedPc, after: proposedNumber, validateOnly: true as const }] : []),
+          ...peripheralChanges.map(device => ({ kind: 'peripherals' as const, id: device.id, name: device.name,
+            before: previousDevices.get(device.id)?.inventoryNumber, after: device.inventoryNumber })),
+        ], session.uid);
         await indexLocation(transaction, db, location).catch(directoryError);
-        transaction.set(cardRef, this.acceptedCard(seen, original, selected, session.uid));
+        numbers();
+        transaction.set(cardRef, card);
         for (const { id, ...fields } of peripheralChanges) {
           transaction.set(doc(db, 'peripherals', id), fields);
         }
