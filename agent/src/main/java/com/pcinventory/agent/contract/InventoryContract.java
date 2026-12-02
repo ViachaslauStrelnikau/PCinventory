@@ -40,6 +40,8 @@ public final class InventoryContract {
             for (InventoryReport.PeripheralObservation device : report.peripheralScan.devices) {
                 require(device.localId == null || ids.add(device.localId), "duplicate peripheral localId");
             }
+            require(report.peripheralReview == null || report.peripheralReview.size() == report.peripheralScan.devices.size(),
+                    "peripheral review must account for each row");
         }
         require(report.reviewedAt == null || !report.reviewedAt.isBefore(report.submittedAt), "reviewedAt");
         if (report.correction != null) {
@@ -53,14 +55,15 @@ public final class InventoryContract {
     }
 
     private static void checkReportSize(byte[] json, ObjectNode node) throws IOException {
-        if (!node.has("correction")) {
+        if (!node.has("correction") && !node.has("peripheralReview")) {
             require(json.length <= MAX_REPORT_BYTES, "report exceeds 64 KiB");
             return;
         }
         ObjectNode original = node.deepCopy();
         JsonNode correction = original.remove("correction");
+        original.remove("peripheralReview");
         require(JSON.writeValueAsBytes(original).length <= MAX_REPORT_BYTES, "report exceeds 64 KiB");
-        require(JSON.writeValueAsBytes(correction).length <= MAX_REPORT_BYTES, "correction exceeds 64 KiB");
+        require(correction == null || JSON.writeValueAsBytes(correction).length <= MAX_REPORT_BYTES, "correction exceeds 64 KiB");
     }
 
     public static ComputerDocument readComputer(byte[] json) throws IOException {

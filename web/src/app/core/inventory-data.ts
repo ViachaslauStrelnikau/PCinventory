@@ -12,7 +12,7 @@ import { changeDirectory, directoryVersion, indexLocation, listLocations, loadDi
 import { readComputer, readReport } from './contracts/inventory-contract';
 import type { Assignment, ComputerDocument, ContractTimestamp, Hardware, InventoryReport } from './contracts/inventory-types';
 import type { Peripheral, PeripheralFields } from './contracts/peripheral';
-import { peripheralReviewChanges, type PeripheralDecisions } from './peripheral-review';
+import { peripheralReviewChanges, peripheralReviewResults, unresolvedPeripheral, type PeripheralDecisions } from './peripheral-review';
 import { meetsPasswordPolicy, passwordHint } from './password-policy';
 import { firebaseOptions, localAuthPort, localFirebase, localFirestoreHost, localFirestorePort } from './firebase-environment';
 import { InventoryNumberConflict, InventoryNumbersNotReady, planInventoryNumbers } from './inventory-number-store';
@@ -580,6 +580,10 @@ export class InventoryData {
     const location = effective(seen).assignment;
     const scan = status === 'ACCEPTED' ? seen.peripheralScan : undefined;
     if (scan && !peripheralReview) throw new InventoryError('Загрузите сравнение периферии перед принятием отчёта.');
+    const unresolved = scan && peripheralReview && unresolvedPeripheral(scan, peripheralReview.decisions);
+    if (unresolved) throw new InventoryError('Выберите действие для «' + unresolved + '».');
+    const decisions = scan?.devices.length && peripheralReview
+      ? peripheralReviewResults(scan, peripheralReview.snapshot.cards, peripheralReview.decisions, peripheralReview.numbers) : null;
     const peripheralChanges = scan && peripheralReview
       ? peripheralReviewChanges(scan, peripheralReview.snapshot.cards, peripheralReview.decisions, seen.reportId, seen.deviceId,
           peripheralReview.numbers) : [];
@@ -614,7 +618,8 @@ export class InventoryData {
           transaction.set(doc(db, 'peripherals', id), fields);
         }
       }
-      transaction.update(ref, { status, reviewedAt: serverTimestamp(), reviewedBy: session.uid });
+      transaction.update(ref, { status, reviewedAt: serverTimestamp(), reviewedBy: session.uid,
+        ...(decisions ? { peripheralReview: decisions } : {}) });
     });
     await Promise.all([this.refreshReports(), this.refreshCards()]);
   }

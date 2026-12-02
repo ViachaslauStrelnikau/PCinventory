@@ -14,6 +14,8 @@ public final class InventoryReport {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public PeripheralScan peripheralScan;
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    public List<PeripheralReview> peripheralReview;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public ContractTimestamp reviewedAt;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public String reviewedBy;
@@ -47,6 +49,13 @@ public final class InventoryReport {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public MonitorSpecs monitor;
     }
+
+    public static final class PeripheralReview {
+        public ReviewAction action;
+        public String inventoryNumber;
+    }
+
+    public enum ReviewAction { ADDED, MATCHED, EXCLUDED }
 
     public static final class MonitorSpecs {
         public Double diagonalInches;

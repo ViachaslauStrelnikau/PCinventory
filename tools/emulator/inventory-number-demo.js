@@ -47,6 +47,8 @@ for (const [suffix, hostname, number, peripheralNumber] of [
   ['11', 'DEMO-CONFLICT-PERIPHERAL', '', 'ДЕМО-0300'],
   ['12', 'DEMO-REUSE-NUMBER', 'ДЕМО-0200', ''],
   ['14', 'DEMO-DUPLICATE-IN-REPORT', 'ДЕМО-0600', 'ДЕМО-0600'],
+  ['15', 'DEMO-EXPLICIT-PERIPHERAL', '', 'ДЕМО-0300'],
+  ['16', 'DEMO-REVIEW-CHECK', '', 'ДЕМО-0300'],
 ]) {
   const { inventoryNumber: _, ...assignment } = report.assignment;
   records.push(['inventoryReports/' + id(suffix), {
@@ -57,7 +59,10 @@ for (const [suffix, hostname, number, peripheralNumber] of [
       name: number ? 'Принтер с номером ПК' : 'Принтер из отчёта',
       type: 'Принтер', manufacturer: '', model: '', inventoryNumber: peripheralNumber,
       localId: 'pnp:inventory-number-demo',
-    }] } } : {}),
+    }, ...(['15', '16'].includes(suffix) ? [{
+      name: 'Монитор из отчёта', type: 'Монитор', manufacturer: '', model: '', inventoryNumber: 'ДЕМО-0400',
+      localId: 'pnp:inventory-review-demo-monitor',
+    }] : [])] } } : {}),
   }]);
 }
 for (const place of locationParents(location)) records.push(['locations/' + await locationId(place), locationFields(place)]);

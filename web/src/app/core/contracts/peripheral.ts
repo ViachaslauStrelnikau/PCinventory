@@ -57,6 +57,10 @@ export interface PeripheralScan {
   devices: PeripheralObservation[];
 }
 
+export type PeripheralReviewResult =
+  | { action: 'ADDED' | 'MATCHED'; inventoryNumber: string }
+  | { action: 'EXCLUDED'; inventoryNumber: null };
+
 const ipv4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 export function validPeripheralIpv4(value: string): boolean {
   return value === '' || ipv4.test(value);

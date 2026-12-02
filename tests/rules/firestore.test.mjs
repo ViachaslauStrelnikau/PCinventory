@@ -126,7 +126,10 @@ test('a submitted peripheral scan stays immutable and observation changes requir
     batch.set(peripheralRef, peripheral);
     batch.set(counterpart, acceptedCard(report, previous));
     batch.set(version, { updatedAt: serverTimestamp() });
-    batch.update(doc(admin, reportPath(report.reportId)), review());
+    const decisions = report.peripheralScan.devices.map((_, index) => index === 0
+      ? { action: previous ? 'MATCHED' : 'ADDED', inventoryNumber: peripheral.inventoryNumber }
+      : { action: 'EXCLUDED', inventoryNumber: null });
+    batch.update(doc(admin, reportPath(report.reportId)), { ...review(), peripheralReview: decisions });
     return batch.commit();
   };
   await assertFails(apply(original, { ...linked, observation: { ...linked.observation, reportId: secondId } }));
@@ -356,7 +359,9 @@ async function accept(reportId, indexLocation = false) {
       transaction.set(doc(admin, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
     }
     transaction.set(cardRef, acceptedCard(report, previous));
-    transaction.update(reportRef, review());
+    const devices = report.peripheralScan?.devices ?? [];
+    transaction.update(reportRef, { ...review(),
+      ...(devices.length ? { peripheralReview: devices.map(() => ({ action: 'EXCLUDED', inventoryNumber: null })) } : {}) });
   });
 }
 
@@ -735,20 +740,28 @@ test('accepts a report with a numbered computer and all twelve numbered peripher
   const devices = Array.from({ length: 12 }, (_, index) => ({ name: 'Printer ' + index, type: 'Принтер',
     manufacturer: '', model: '', inventoryNumber: 'P-' + index, localId: 'pnp:printer-' + index }));
   const pending = await submit({ ...submission(), peripheralScan: { status: 'COMPLETE', devices } });
-  const batch = writeBatch(admin);
-  batch.set(doc(admin, cardPath(deviceId)), acceptedCard(pending));
-  batch.set(doc(admin, 'inventoryNumbers', inventoryNumberKey(pending.assignment.inventoryNumber)), {
-    owner: { kind: 'computers', id: deviceId },
-  });
-  batch.update(doc(admin, reportPath(firstId)), review());
-  batch.set(doc(admin, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
-  for (const { localId, ...fields } of devices) {
-    const id = randomUUID();
-    batch.set(doc(admin, 'peripherals', id), { ...fields, placement: { kind: 'CONNECTED', computerId: deviceId },
-      observation: { reportId: firstId, localId, status: 'DETECTED' } });
-    batch.set(doc(admin, 'inventoryNumbers', inventoryNumberKey(fields.inventoryNumber)), { owner: { kind: 'peripherals', id } });
-  }
-  await assertSucceeds(batch.commit());
+  const commit = log => {
+    const batch = writeBatch(admin);
+    batch.set(doc(admin, cardPath(deviceId)), acceptedCard(pending));
+    batch.set(doc(admin, 'inventoryNumbers', inventoryNumberKey(pending.assignment.inventoryNumber)), {
+      owner: { kind: 'computers', id: deviceId },
+    });
+    batch.update(doc(admin, reportPath(firstId)), { ...review(), ...(log ? { peripheralReview: log } : {}) });
+    batch.set(doc(admin, 'settings/locationVersion'), { updatedAt: serverTimestamp() });
+    for (const { localId, ...fields } of devices) {
+      const id = randomUUID();
+      batch.set(doc(admin, 'peripherals', id), { ...fields, placement: { kind: 'CONNECTED', computerId: deviceId },
+        observation: { reportId: firstId, localId, status: 'DETECTED' } });
+      batch.set(doc(admin, 'inventoryNumbers', inventoryNumberKey(fields.inventoryNumber)), { owner: { kind: 'peripherals', id } });
+    }
+    return batch.commit();
+  };
+  const log = devices.map(({ inventoryNumber }) => ({ action: 'ADDED', inventoryNumber }));
+  await assertFails(commit());
+  await assertFails(commit(log.slice(1)));
+  await assertSucceeds(commit(log));
+  assert.deepEqual((await getDocFromServer(doc(admin, reportPath(firstId)))).get('peripheralReview'), log);
+  await assertFails(updateDoc(doc(admin, reportPath(firstId)), { peripheralReview: [] }));
 });
 
 test('admin creates, archives, restores and finally purges a card', async () => {

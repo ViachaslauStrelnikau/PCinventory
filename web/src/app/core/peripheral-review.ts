@@ -1,6 +1,7 @@
-import type { Peripheral, PeripheralObservation, PeripheralScan } from './contracts/peripheral';
+import type { Peripheral, PeripheralObservation, PeripheralReviewResult, PeripheralScan } from './contracts/peripheral';
 
 export const ADD_PERIPHERAL = 'add';
+export const EXCLUDE_PERIPHERAL = 'exclude';
 export type PeripheralDecisions = ReadonlyMap<number, string>;
 
 function signature(device: Peripheral | PeripheralObservation): string {
@@ -23,7 +24,7 @@ export function peripheralReviewError(scan: PeripheralScan, cards: readonly Peri
   for (const [index, choice] of decisions) {
     const row = rows[index];
     if (!row || (choice === ADD_PERIPHERAL && !row.canAdd)) return 'Проверьте выбор для периферии.';
-    if (choice === ADD_PERIPHERAL) continue;
+    if (choice === ADD_PERIPHERAL || choice === EXCLUDE_PERIPHERAL) continue;
     const target = cards.find(card => card.id === choice);
     if (!target || (row.exact.length > 0 && !row.exact.includes(target))) return 'Проверьте привязку периферии.';
     if (applied.has(choice)) return 'Одна карточка устройства выбрана для нескольких строк отчёта.';
@@ -33,6 +34,26 @@ export function peripheralReviewError(scan: PeripheralScan, cards: readonly Peri
     applied.add(choice);
   }
   return '';
+}
+
+export function unresolvedPeripheral(scan: PeripheralScan, decisions: PeripheralDecisions): string | undefined {
+  return scan.devices.find((_, index) => !decisions.has(index))?.name;
+}
+
+export function peripheralReviewNumber(device: PeripheralObservation, existing?: Peripheral): string {
+  return device.inventoryNumber.trim() || existing?.inventoryNumber || '';
+}
+
+export function peripheralReviewResults(scan: PeripheralScan, cards: readonly Peripheral[], decisions: PeripheralDecisions,
+    numbers: ReadonlyMap<number, string>): PeripheralReviewResult[] {
+  return scan.devices.map((device, index) => {
+    const choice = decisions.get(index);
+    if (!choice) throw new Error('Выберите действие для «' + device.name + '».');
+    if (choice === EXCLUDE_PERIPHERAL) return { action: 'EXCLUDED', inventoryNumber: null };
+    const existing = cards.find(card => card.id === choice);
+    return { action: choice === ADD_PERIPHERAL ? 'ADDED' : 'MATCHED',
+      inventoryNumber: numbers.get(index)?.trim() ?? peripheralReviewNumber(device, existing) };
+  });
 }
 
 export function missingPeripherals(scan: PeripheralScan, cards: readonly Peripheral[], decisions: PeripheralDecisions): Peripheral[] {
@@ -51,7 +72,7 @@ export function peripheralReviewChanges(scan: PeripheralScan, cards: readonly Pe
   const changes = missingPeripherals(scan, cards, decisions).map(card => ({
     ...card, observation: { ...card.observation!, reportId, status: 'NOT_DETECTED' as const },
   }));
-  const detected = [...decisions].map(([index, choice]): Peripheral => {
+  const detected = [...decisions].filter(([, choice]) => choice !== EXCLUDE_PERIPHERAL).map(([index, choice]): Peripheral => {
     const { localId, ...fields } = scan.devices[index];
     const existing = cards.find(card => card.id === choice);
     const observation = { reportId, localId: localId ?? existing?.observation?.localId ?? null, status: 'DETECTED' as const };
@@ -60,8 +81,10 @@ export function peripheralReviewChanges(scan: PeripheralScan, cards: readonly Pe
       widthPx: existing.monitor?.widthPx ?? fields.monitor.widthPx,
       heightPx: existing.monitor?.heightPx ?? fields.monitor.heightPx,
     } : existing?.monitor;
-    return existing ? { ...existing, ...(monitor ? { monitor } : {}), observation }
-      : { ...fields, inventoryNumber: numbers?.get(index)?.trim() ?? fields.inventoryNumber,
+    return existing ? { ...existing, ...(numbers ? { inventoryNumber: numbers.get(index)?.trim()
+        ?? peripheralReviewNumber(scan.devices[index], existing) } : {}),
+        ...(monitor ? { monitor } : {}), observation }
+      : { ...fields, inventoryNumber: numbers?.get(index)?.trim() ?? peripheralReviewNumber(scan.devices[index]),
           id: crypto.randomUUID(), placement: { kind: 'CONNECTED', computerId }, observation };
   });
   return [...changes, ...detected];

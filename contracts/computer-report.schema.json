@@ -109,6 +109,22 @@
     "reviewedBy": {
       "$ref": "shared.schema.json#/$defs/uid"
     },
+    "peripheralReview": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "inventoryNumber"],
+        "properties": {
+          "action": { "enum": ["ADDED", "MATCHED", "EXCLUDED"] },
+          "inventoryNumber": {}
+        },
+        "if": { "properties": { "action": { "const": "EXCLUDED" } } },
+        "then": { "properties": { "inventoryNumber": { "type": "null" } } },
+        "else": { "properties": { "inventoryNumber": { "$ref": "#/$defs/optionalPeripheralText" } } }
+      }
+    },
     "correction": {
       "type": "object",
       "additionalProperties": false,
@@ -121,6 +137,11 @@
       }
     }
   },
+  "dependentRequired": { "peripheralReview": ["peripheralScan"] },
+  "allOf": [{
+    "if": { "properties": { "status": { "enum": ["PENDING", "REJECTED"] } } },
+    "then": { "properties": { "peripheralReview": false } }
+  }],
   "if": {
     "properties": {
       "status": {

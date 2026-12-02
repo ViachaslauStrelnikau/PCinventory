@@ -119,18 +119,26 @@
                       <label>Действие для «{{ row.device.name }}»
                         <select [ngModel]="peripheralChoices().get(row.index) ?? ''"
                           (ngModelChange)="choosePeripheral(row.index, $event)" [disabled]="busy()">
-                          <option value="">Пропустить строку</option>
+                          <option value="">Выберите действие</option>
                           @if (row.canAdd) { <option [value]="addPeripheral">Добавить устройство</option> }
                           @for (device of (row.exact.length ? row.exact : snapshot.cards); track device.id) {
                             <option [value]="device.id">Сопоставить: {{ device.name }}{{ device.inventoryNumber ? ' · № ' + device.inventoryNumber : '' }} · {{ device.id.slice(0, 8) }}</option>
                           }
+                          <option [value]="excludePeripheral">Исключить из приёмки</option>
                         </select>
                       </label>
-                      @if (peripheralChoices().get(row.index) === addPeripheral) {
+                      @if (peripheralChoices().get(row.index) === excludePeripheral) {
+                        <small>Устройство останется в исходном отчёте. Изменения в реестр по этой строке не попадут.</small>
+                      } @else if (peripheralChoices().has(row.index)) {
                         <label>Инвентарный номер для «{{ row.device.name }}»
-                          <input maxlength="256" [ngModel]="peripheralNumbers().get(row.index) ?? row.device.inventoryNumber"
+                          <input maxlength="256" [ngModel]="numberFor(row)"
                             (ngModelChange)="setPeripheralNumber(row.index, $event)" [disabled]="busy()">
                         </label>
+                        @if (numberFor(row)) {
+                          <button type="button" class="secondary" (click)="setPeripheralNumber(row.index, '')" [disabled]="busy()">
+                            Очистить инвентарный номер
+                          </button>
+                        }
                       }
                     </div>
                   } @empty {
@@ -154,7 +162,7 @@
                   <button type="button" (click)="draft.set(next); numberConflict.set(null)">Исправить номер в отчёте</button>
                 </div>
               } @else {
-                <p>Исправьте номер в строке устройства или выберите «Пропустить строку».</p>
+                <p>Исправьте или очистите номер в строке устройства либо выберите «Исключить из приёмки».</p>
               }
             </app-inventory-number-warning>
             @if (rejectConfirmation()) {
@@ -164,9 +172,13 @@
               </div></div>
             } @else {
               <div class="actions editor-actions">
+                @if (pendingPeripheral(); as name) {
+                  <p class="muted">Выберите действие для «{{ name }}», чтобы принять отчёт.</p>
+                }
                 <button type="button" class="primary" (click)="review(item, 'ACCEPTED')"
                   [disabled]="busy() || loadingCard() || !!cardError() || stale() || (moved() && !confirmedLocation())
-                    || (renamed() && !confirmedHost()) || (!!item.peripheralScan && (!peripheralSnapshot() || !!peripheralError()))">Принять отчёт</button>
+                    || (renamed() && !confirmedHost()) || (!!item.peripheralScan && (!peripheralSnapshot() || !!peripheralError()
+                      || !!pendingPeripheral()))">Принять отчёт</button>
                 <button type="button" class="danger-text" (click)="rejectConfirmation.set(true)" [disabled]="busy()">Отклонить</button>
               </div>
             }
@@ -180,6 +192,13 @@
               @for (device of scan.devices; track $index) {
                 <div class="review-peripheral">
                   <ng-container *ngTemplateOutlet="peripheralSummary; context: { $implicit: device }" />
+                  @if (item.peripheralReview?.[$index]; as decision) {
+                    @switch (decision.action) {
+                      @case ('EXCLUDED') { <span>Исключено из приёмки</span> }
+                      @case ('ADDED') { <span>Добавлено · {{ decision.inventoryNumber ? 'Инв. № ' + decision.inventoryNumber : 'без номера' }}</span> }
+                      @case ('MATCHED') { <span>Сопоставлено · {{ decision.inventoryNumber ? 'Инв. № ' + decision.inventoryNumber : 'без номера' }}</span> }
+                    }
+                  }
                 </div>
               } @empty { <p class="muted">Отчёт не содержит обнаруженных устройств.</p> }
             </section>

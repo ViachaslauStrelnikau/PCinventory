@@ -5,7 +5,8 @@ import { RouterLink } from '@angular/router';
 import type { ComputerDocument, InventoryReport } from '../core/contracts/inventory-types';
 import { InventoryData, editorEntry, effective, isStale, messageFor, optionalFields, optionalKeys,
   type Entry, type OptionalField, type PeripheralReviewSnapshot } from '../core/inventory-data';
-import { ADD_PERIPHERAL, missingPeripherals, peripheralReviewError, peripheralReviewRows } from '../core/peripheral-review';
+import { ADD_PERIPHERAL, EXCLUDE_PERIPHERAL, missingPeripherals, peripheralReviewError, peripheralReviewNumber,
+  peripheralReviewRows, unresolvedPeripheral } from '../core/peripheral-review';
 import { monitorText } from '../core/contracts/peripheral';
 import { RecordEditor } from '../core/record-editor';
 import { entryRows, RecordDetails } from '../core/record-details';
@@ -41,6 +42,11 @@ export class Reports {
   readonly peripheralNumbers = signal<ReadonlyMap<number, string>>(new Map());
   readonly numberConflict = signal<InventoryNumberConflict | null>(null);
   readonly addPeripheral = ADD_PERIPHERAL;
+  readonly excludePeripheral = EXCLUDE_PERIPHERAL;
+  readonly pendingPeripheral = computed(() => {
+    const scan = this.report()?.peripheralScan;
+    return scan ? unresolvedPeripheral(scan, this.peripheralChoices()) : undefined;
+  });
   readonly monitorText = monitorText;
   readonly peripheralRows = computed(() => {
     const scan = this.report()?.peripheralScan;
@@ -141,11 +147,6 @@ export class Reports {
       if (request !== this.comparisonRequest || this.selectedId() !== report.reportId) return;
       this.card.set(card);
       this.peripheralSnapshot.set(peripheralSnapshot);
-      if (report.peripheralScan && peripheralSnapshot) {
-        const matches = peripheralReviewRows(report.peripheralScan, peripheralSnapshot.cards);
-        this.peripheralChoices.set(new Map(matches.flatMap(row =>
-          row.exact.length === 1 ? [[row.index, row.exact[0].id] as const] : [])));
-      }
     } catch (error) {
       if (request === this.comparisonRequest && this.selectedId() === report.reportId) this.cardError.set(messageFor(error));
     } finally {
@@ -170,6 +171,12 @@ export class Reports {
     this.numberConflict.set(null);
   }
 
+  numberFor(row: ReturnType<typeof peripheralReviewRows>[number]): string {
+    const choice = this.peripheralChoices().get(row.index);
+    return this.peripheralNumbers().get(row.index) ?? peripheralReviewNumber(row.device,
+      this.peripheralSnapshot()?.cards.find(device => device.id === choice));
+  }
+
   setPeripheralNumber(index: number, number: string): void {
     this.peripheralNumbers.update(current => new Map(current).set(index, number));
     this.numberConflict.set(null);
@@ -189,7 +196,7 @@ export class Reports {
   async review(report: InventoryReport, outcome: 'ACCEPTED' | 'REJECTED'): Promise<void> {
     if (outcome === 'ACCEPTED' && (this.loadingCard() || this.cardError() || this.stale()
       || this.moved() && !this.confirmedLocation() || this.renamed() && !this.confirmedHost()
-      || !!report.peripheralScan && (!this.peripheralSnapshot() || !!this.peripheralError()))) return;
+      || !!report.peripheralScan && (!this.peripheralSnapshot() || !!this.peripheralError() || !!this.pendingPeripheral()))) return;
     await this.perform(async () => {
       const snapshot = this.peripheralSnapshot();
       await this.data.review(report, this.card(), this.choices(), outcome,

@@ -14,12 +14,14 @@ const BYTES_PER_GIB = 1024 ** 3;
 
 export function readReport(value: unknown): InventoryReport {
   requireValid(validateReport(value), 'JSON Schema');
-  const { correction, ...original } = value;
+  const { correction, peripheralReview, ...original } = value;
   requireValid(jsonSize(original) <= MAX_REPORT_BYTES, 'report exceeds 64 KiB');
   checkHardware(value.deviceId, value.hardware);
   if (value.peripheralScan) {
     const ids = value.peripheralScan.devices.flatMap(device => device.localId === null ? [] : [device.localId]);
     requireValid(new Set(ids).size === ids.length, 'duplicate peripheral localId');
+    requireValid(!peripheralReview || peripheralReview.length === value.peripheralScan.devices.length,
+      'peripheral review must account for each row');
   }
   if (value.status !== 'PENDING') {
     requireValid(atOrAfter(value.reviewedAt, value.submittedAt), 'reviewedAt');

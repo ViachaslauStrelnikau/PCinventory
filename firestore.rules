@@ -201,7 +201,7 @@ service cloud.firestore {
 
     function validReview(before, after) {
       return before.status == 'PENDING' && after.status in ['ACCEPTED', 'REJECTED']
-        && after.diff(before).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy'])
+        && after.diff(before).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy', 'peripheralReview'])
         && after.reviewedAt == request.time && after.reviewedAt >= before.submittedAt
         && after.reviewedBy == request.auth.uid;
     }
@@ -427,8 +427,17 @@ service cloud.firestore {
       allow update: if hasEnabledRole('ADMIN')
         && (request.resource.data.status == 'PENDING' ? validCorrection(resource.data, request.resource.data)
           : validReview(resource.data, request.resource.data)
+            && peripheralReviewRecorded(resource.data, request.resource.data)
             && (request.resource.data.status == 'ACCEPTED' ? linkedCardAfterAcceptance(reportId, resource.data)
               : unchangedComputer(resource.data.deviceId)));
+    }
+
+    function peripheralReviewRecorded(before, after) {
+      return 'peripheralReview' in after
+        ? after.status == 'ACCEPTED' && after.peripheralReview is list
+          && after.peripheralReview.size() <= 12 && before.peripheralScan.devices is list
+          && after.peripheralReview.size() == before.peripheralScan.devices.size()
+        : after.status == 'REJECTED' || before.get('peripheralScan', {}).get('devices', []).size() == 0;
     }
 
     function validPeripheralPlacement(placement) {

@@ -8,10 +8,31 @@ import computer from '../../contracts/fixtures/computer.json' with { type: 'json
 import manualComputer from '../../contracts/fixtures/manual-computer.json' with { type: 'json' };
 import corrected from '../../contracts/fixtures/corrected-report.json' with { type: 'json' };
 import { readComputer, readReport } from '../src/app/core/contracts/inventory-contract.ts';
-import { ADD_PERIPHERAL, missingPeripherals, peripheralReviewChanges, peripheralReviewError,
-  peripheralReviewRows } from '../src/app/core/peripheral-review.ts';
+import { ADD_PERIPHERAL, EXCLUDE_PERIPHERAL, missingPeripherals, peripheralReviewChanges, peripheralReviewError,
+  peripheralReviewResults, peripheralReviewRows, unresolvedPeripheral } from '../src/app/core/peripheral-review.ts';
 
 const printer = { name: 'Printer', type: 'Принтер', manufacturer: 'Vendor', model: 'P100', inventoryNumber: '', localId: 'usb:111' };
+
+test('requires a decision for each peripheral and records cleared numbers and exclusions', () => {
+  const scan = { status: 'COMPLETE', devices: [
+    { ...printer, inventoryNumber: '00042' },
+    { ...printer, name: 'Excluded printer', localId: 'usb:222', inventoryNumber: '00042' },
+  ] };
+  const choices = new Map([[0, ADD_PERIPHERAL]]);
+  const numbers = new Map([[0, '']]);
+  assert.equal(unresolvedPeripheral(scan, choices), 'Excluded printer');
+  assert.throws(() => peripheralReviewResults(scan, [], choices, numbers), /Выберите действие/);
+  choices.set(1, EXCLUDE_PERIPHERAL);
+  assert.equal(unresolvedPeripheral(scan, choices), undefined);
+  const log = peripheralReviewResults(scan, [], choices, numbers);
+  assert.deepEqual(log, [{ action: 'ADDED', inventoryNumber: '' }, { action: 'EXCLUDED', inventoryNumber: null }]);
+  assert.deepEqual(peripheralReviewChanges(scan, [], choices, pending.reportId, pending.deviceId, numbers)
+    .map(device => device.inventoryNumber), ['']);
+  const processed = { ...accepted, peripheralScan: scan, peripheralReview: log };
+  assert.deepEqual(readReport(processed).peripheralReview, log);
+  assert.throws(() => readReport({ ...processed, peripheralReview: log.slice(1) }), /each row/);
+  assert.throws(() => readReport({ ...pending, peripheralScan: scan, peripheralReview: log }), /JSON Schema/);
+});
 
 test('monitor specifications are optional and acceptance fills missing values without replacing manual values', () => {
   const monitor = { ...printer, name: 'Monitor', type: 'Монитор',
