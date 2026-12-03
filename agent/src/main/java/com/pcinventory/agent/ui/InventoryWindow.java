@@ -135,12 +135,16 @@ public final class InventoryWindow extends JFrame {
         bottom.add(footer, BorderLayout.PAGE_END);
         content.add(bottom, BorderLayout.PAGE_END);
 
-        JScrollPane windowScroll = new JScrollPane(content);
-        windowScroll.setBorder(BorderFactory.createEmptyBorder());
-        windowScroll.getVerticalScrollBar().setUnitIncrement(16);
-        setContentPane(windowScroll);
+        setContentPane(content);
+        pack();
         Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        setSize(Math.min(820, usable.width), Math.min(900, usable.height));
+        Insets frameInsets = getInsets();
+        Insets contentInsets = content.getInsets();
+        int fixedHeight = bottom.getPreferredSize().height + frameInsets.top + frameInsets.bottom
+                + contentInsets.top + contentInsets.bottom + ((BorderLayout) content.getLayout()).getVgap();
+        Dimension minimum = new Dimension(Math.min(640, usable.width), Math.min(fixedHeight + 160, usable.height));
+        setMinimumSize(minimum);
+        setSize(Math.min(820, usable.width), Math.min(Math.max(900, minimum.height), usable.height));
         setLocationRelativeTo(null);
 
         if (preview) {
