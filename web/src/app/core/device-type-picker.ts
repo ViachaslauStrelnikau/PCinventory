@@ -1,13 +1,13 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, input, model, signal } from '@angular/core';
 import { deviceTypeLabels } from '../registry/registry-state';
 import type { DeviceType } from './contracts/inventory-types';
+import { DeviceTypeIcon } from './device-type-icon';
 
 let nextId = 0;
 
 @Component({
   selector: 'app-device-type-picker',
-  imports: [NgTemplateOutlet],
+  imports: [DeviceTypeIcon],
   templateUrl: './device-type-picker.html',
   styleUrl: './device-type-picker.css',
 })

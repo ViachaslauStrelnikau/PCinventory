@@ -13,8 +13,3 @@ ul {
 }
 li { display: flex; align-items: center; gap: .5rem; padding: .38rem .5rem; border-radius: 4px; cursor: pointer; }
 li:hover, li.active { background: #e8effb; color: #264891; }
-.icon { width: 19px; height: 19px; flex: 0 0 19px; border-radius: 4px; color: #4b586f; background: #eaf0f6; }
-.icon[data-type=TABLET] { color: #2655a0; background: #e6eeff; }
-.icon[data-type=DESKTOP] { color: #216553; background: #ddf3ee; }
-.icon[data-type=LAPTOP] { color: #774393; background: #f1e8f9; }
-.icon[data-type=SERVER] { color: #81551a; background: #fbf0d9; }

@@ -5,7 +5,7 @@
     [attr.aria-controls]="opened() ? id + '-options' : null"
     [attr.aria-activedescendant]="opened() ? id + '-option-' + active() : null"
     (click)="opened() ? opened.set(false) : open()" (blur)="opened.set(false)" (keydown)="keydown($event)">
-    <ng-container *ngTemplateOutlet="icon; context: { $implicit: value() }" />
+    <span [appDeviceTypeIcon]="value()"></span>
     <span [id]="id + '-value'">{{ labels[value()] }}</span>
     <span class="arrow" aria-hidden="true"></span>
   </button>
@@ -14,44 +14,10 @@
       @for (type of options; track type) {
         <li role="option" [id]="id + '-option-' + $index" [attr.aria-selected]="type === value()"
           [class.active]="$index === active()" (click)="choose(type)">
-          <ng-container *ngTemplateOutlet="icon; context: { $implicit: type }" />
+          <span [appDeviceTypeIcon]="type"></span>
           {{ labels[type] }}
         </li>
       }
     </ul>
   }
 </div>
-
-<ng-template #icon let-type>
-  <svg class="icon" [attr.data-type]="type" aria-hidden="true" viewBox="0 0 24 24"
-    fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-    @switch (type) {
-      @case ('TABLET') {
-        <rect x="6" y="3.5" width="12" height="17" rx="2.2" />
-        <path d="M10.8 17.8h2.4" />
-      }
-      @case ('DESKTOP') {
-        <rect x="3.2" y="6" width="11.6" height="9.3" rx="1.4" />
-        <path d="M9 15.4v3.1M5.9 19h6.2" />
-        <rect x="17" y="5" width="3.7" height="14" rx=".8" />
-        <circle cx="18.9" cy="8.5" r="1" fill="currentColor" stroke="none" />
-      }
-      @case ('LAPTOP') {
-        <rect x="5.4" y="5.5" width="13.2" height="10" rx="1.35" />
-        <path d="m5.4 15.4-2.4 2.9 1.5 .8h15l1.5-.8-2.4-2.9" />
-      }
-      @case ('SERVER') {
-        <rect x="4.5" y="5.1" width="15" height="6.1" rx="1.6" />
-        <rect x="4.5" y="12.8" width="15" height="6.1" rx="1.6" />
-        <path d="M12 8.1h4.4m-4.4 7.7h4.4" />
-        <circle cx="7.6" cy="8.1" r="1" fill="currentColor" stroke="none" />
-        <circle cx="7.6" cy="15.8" r="1" fill="currentColor" stroke="none" />
-      }
-      @default {
-        <rect x="5.3" y="5.3" width="13.4" height="13.4" rx="3" />
-        <path d="m10.2 9.6.9-1.2H13l1 1v1.2l-2 1.6v.9" />
-        <circle cx="12" cy="15.9" r="1" fill="currentColor" stroke="none" />
-      }
-    }
-  </svg>
-</ng-template>

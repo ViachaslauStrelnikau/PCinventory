@@ -356,5 +356,6 @@ tbody tr:hover { background: #f8faff; }
 }
 
 .device-identity { display: grid; justify-items: start; gap: .25rem; min-width: 9rem; }
+.device-identity .device-name { display: inline-flex; align-items: center; gap: .4rem; }
 .device-identity .muted { font-size: .8125rem; }
 .device-identity .device-type { margin: 0; }

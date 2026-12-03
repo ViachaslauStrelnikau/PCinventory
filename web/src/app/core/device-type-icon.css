@@ -1,0 +1,9 @@
+:host {
+  display: inline-flex; flex: 0 0 19px; width: 19px; height: 19px; border-radius: 4px;
+  color: #4b586f; background: #eaf0f6;
+}
+:host([data-device-type=TABLET]) { color: #2655a0; background: #e6eeff; }
+:host([data-device-type=DESKTOP]) { color: #216553; background: #ddf3ee; }
+:host([data-device-type=LAPTOP]) { color: #774393; background: #f1e8f9; }
+:host([data-device-type=SERVER]) { color: #81551a; background: #fbf0d9; }
+svg { width: 100%; height: 100%; }

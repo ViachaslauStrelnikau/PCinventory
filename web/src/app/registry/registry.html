@@ -124,7 +124,10 @@
                     </summary>
                     @for (card of room.cards; track card.deviceId) {
                       <ng-template #computerLabel>
-                        <span class="tree-label"><span class="tree-icon tree-icon-computer" aria-hidden="true"></span><span class="tree-label-text">{{ card.hostname }}</span></span>
+                        <span class="tree-label">
+                          <span [appDeviceTypeIcon]="card.deviceType" [title]="deviceTypeText(card)"></span>
+                          <span class="tree-label-text">{{ card.hostname }}</span>
+                        </span>
                         @if (card.status === 'RETIRED') { <span class="tree-computer-status">В архиве</span> }
                       </ng-template>
                       @if (desktop()) {
@@ -207,7 +210,9 @@
                     @switch (column.key) {
                       @case ('host') {
                         <div class="device-identity">
-                          <a class="record-link" [routerLink]="['/computers', card.deviceId]">{{ card.hostname }}</a>
+                          <a class="record-link device-name" [routerLink]="['/computers', card.deviceId]">
+                            <span [appDeviceTypeIcon]="card.deviceType"></span>{{ card.hostname }}
+                          </a>
                           @if (computerModelText(card); as model) { <span class="muted">{{ model }}</span> }
                           <span class="device-type badge" [class.good]="card.deviceType === 'LAPTOP'">{{ deviceTypeText(card) }}</span>
                         </div>
