@@ -1,0 +1,20 @@
+:host { display: block; min-width: 0; }
+label { display: block; font-weight: 600; }
+.picker { position: relative; margin-top: .3rem; }
+.trigger { width: 100%; justify-content: flex-start; text-align: start; font-weight: 400; gap: .5rem; }
+.arrow {
+  flex: 0 0 .45rem; height: .45rem; margin-inline-start: auto;
+  border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg);
+}
+ul {
+  position: absolute; z-index: 4; inset: 100% 0 auto; margin: 4px 0 0; padding: .25rem;
+  min-width: min(11rem, 100%); list-style: none; background: #fff;
+  border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 5px 16px #15253d20;
+}
+li { display: flex; align-items: center; gap: .5rem; padding: .38rem .5rem; border-radius: 4px; cursor: pointer; }
+li:hover, li.active { background: #e8effb; color: #264891; }
+.icon { width: 19px; height: 19px; flex: 0 0 19px; border-radius: 4px; color: #4b586f; background: #eaf0f6; }
+.icon[data-type=TABLET] { color: #2655a0; background: #e6eeff; }
+.icon[data-type=DESKTOP] { color: #216553; background: #ddf3ee; }
+.icon[data-type=LAPTOP] { color: #774393; background: #f1e8f9; }
+.icon[data-type=SERVER] { color: #81551a; background: #fbf0d9; }

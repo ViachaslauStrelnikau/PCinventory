@@ -2,7 +2,8 @@ import { Component, inject, input, output, signal, type OnInit } from '@angular/
 import { FormsModule } from '@angular/forms';
 import { InventoryData, optionalFields, optionalKeys, type Entry } from './inventory-data';
 import type { Hardware } from './contracts/inventory-types';
-import { collator, deviceTypeLabels } from '../registry/registry-state';
+import { collator } from '../registry/registry-state';
+import { DeviceTypePicker } from './device-type-picker';
 import type { InventoryLocation } from '../../../../shared/location-directory.mjs';
 
 type Value = string | number | boolean | null | string[];
@@ -76,7 +77,7 @@ function normalize(h: Hardware, previous: Hardware): void {
   h.networkMode = dhcp && fixed ? 'MIXED' : unknown ? 'UNKNOWN' : dhcp ? 'DHCP' : fixed ? 'STATIC' : 'UNKNOWN';
 }
 
-@Component({ selector: 'app-record-editor', imports: [FormsModule], templateUrl: './record-editor.html' })
+@Component({ selector: 'app-record-editor', imports: [FormsModule, DeviceTypePicker], templateUrl: './record-editor.html' })
 export class RecordEditor implements OnInit {
   private readonly data = inject(InventoryData);
   private readonly locations = signal<InventoryLocation[]>([]);
@@ -96,7 +97,6 @@ export class RecordEditor implements OnInit {
   readonly optionalFields = optionalFields;
   readonly locationsLoading = signal(false);
   readonly locationsError = signal(false);
-  readonly deviceTypes = Object.entries(deviceTypeLabels);
   readonly fields: Field[] = [
     ...texts([['cpuModel', 'Модель процессора'], ['cpuManufacturer', 'Производитель CPU'], ['cpuModelRaw', 'Исходная строка CPU']]),
     ...numbers([['cpuCores', 'Ядра'], ['cpuThreads', 'Потоки']]),
