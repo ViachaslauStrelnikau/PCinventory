@@ -1,6 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { type InventoryLocation } from '../../../../shared/location-directory.mjs';
 import { InventoryData } from '../core/inventory-data';
 import type { DirectoryCommand } from '../core/directory-store';
@@ -24,7 +23,7 @@ const errors: Record<string, string> = {
   'admin-required': 'Для редактирования справочника нужны права администратора.',
 };
 
-@Component({ imports: [FormsModule, RouterLink], templateUrl: './directories.html' })
+@Component({ imports: [FormsModule], templateUrl: './directories.html' })
 export class Directories {
   readonly data = inject(InventoryData);
   private readonly registry = inject(RegistryState);
