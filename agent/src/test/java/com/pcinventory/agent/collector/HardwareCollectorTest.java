@@ -40,30 +40,28 @@ class HardwareCollectorTest {
     }
 
     @Test
-    void recognizesLenovoZ5070FromSystemProductWithoutTreatingBoardPlaceholderAsModel() {
+    void selectsDescriptiveFirmwareModelAndRejectsPlaceholdersAndRevisions() {
         assertNull(HardwareNormalization.model("INVALID"));
-        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("LENOVO", "invalid", "20354", null, null));
-        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("LENOVO", null, null, "80E7", null));
-        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("LENOVO", null, null, null, "Lenovo Z50-70"));
-        assertEquals("Latitude 5420", HardwareNormalization.computerModel("Dell", null, "System Product Name", "Latitude 5420", "1.0"));
-        assertEquals("20354", HardwareNormalization.computerModel("Other", "20354", null, null, null));
+        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("20354", null, null, "Lenovo Z50-70"));
+        assertEquals("Latitude 5420", HardwareNormalization.computerModel(null, "System Product Name", "Latitude 5420", "1.0"));
+        assertEquals("8EA1", HardwareNormalization.computerModel("8EA1", null, null, "Rev 1.0"));
+        assertEquals("8EA1", HardwareNormalization.computerModel("8EA1", null, null, "A01"));
+        assertNull(HardwareNormalization.computerModel("invalid", null, null, "1.0"));
     }
 
     @Test
-    void usesLenovoSocketCountWithoutReportingPhantomEmptyPositions() {
+    void keepsFirmwareCountWithoutReportingEmptyEntriesAsPhysicalSockets() {
         HardwareSnapshot result = snapshot(4);
-        result.computerVendor = "LENOVO";
-        result.computerModel = "Lenovo Z50-70";
         result.deviceId = "smbios-" + UUID;
         HardwareNormalization.memory(result, firmware(1, false, 0x18, "A3", "A4"), true);
 
         assertEquals(EIGHT_GIB, result.installedMemory);
-        assertEquals(2, result.slotsTotal);
+        assertEquals(4, result.slotsTotal);
         assertEquals(Integer.valueOf(1), result.slotsUsed);
-        assertEquals(Integer.valueOf(1), result.slotsFree);
+        assertNull(result.slotsFree);
         assertEquals("PARTIAL", result.ramSlotTopology);
         assertEquals(1, result.modules.size());
-        assertEquals(Integer.valueOf(2), HardwareReport.from(result).ramSlotsTotal);
+        assertEquals(Integer.valueOf(4), HardwareReport.from(result).ramSlotsTotal);
         assertEquals(1, HardwareReport.from(result).ramSlots.size());
     }
 
@@ -81,19 +79,19 @@ class HardwareCollectorTest {
     }
 
     @Test
-    void keepsKnownSlotsAndIgnoresVideoMemoryArray() {
+    void confirmsFullTopologyForMatchedOccupiedSockets() {
         List<SmbiosMemory> firmware = firmware(1, false, 0x1a);
         assertEquals(2, firmware.size());
-        HardwareSnapshot result = snapshot(2);
-        HardwareNormalization.memory(result, firmware, true);
+        HardwareSnapshot result = snapshot(1);
+        HardwareNormalization.memory(result, firmware.subList(0, 1), true);
 
         assertEquals(EIGHT_GIB, result.installedMemory);
         assertEquals("DDR4", result.ramType);
         assertEquals("COMPLETE", result.ramSlotTopology);
-        assertEquals(Integer.valueOf(1), result.slotsFree);
+        assertEquals(Integer.valueOf(0), result.slotsFree);
         assertEquals(3200, result.modules.get(0).configuredMtps);
-        assertEquals("A2", result.modules.get(1).slotId);
-        assertFalse(result.modules.get(1).occupied);
+        assertEquals("A1", result.modules.get(0).slotId);
+        assertTrue(result.modules.get(0).occupied);
     }
 
     @Test
@@ -104,7 +102,7 @@ class HardwareCollectorTest {
         HardwareNormalization.memory(result, Collections.emptyList(), true);
 
         assertEquals("PARTIAL", result.ramSlotTopology);
-        assertEquals(Integer.valueOf(1), result.slotsFree);
+        assertNull(result.slotsFree);
         assertEquals(1, result.modules.size());
         assertEquals(0, result.modules.get(0).configuredMtps);
     }

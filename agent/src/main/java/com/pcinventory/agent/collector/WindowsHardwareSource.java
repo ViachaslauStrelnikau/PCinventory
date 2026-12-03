@@ -37,7 +37,7 @@ public final class WindowsHardwareSource implements HardwareSource {
     private enum DiskDrive { INDEX, MODEL, SIZE, INTERFACETYPE, MEDIATYPE, PNPDEVICEID, SERIALNUMBER }
     private enum PhysicalDisk { SERIALNUMBER, MEDIATYPE, BUSTYPE, SIZE }
     private enum StorageDisk { NUMBER, BUSTYPE }
-    private enum Product { UUID, NAME, VERSION }
+    private enum Product { UUID, NAME, VERSION, VENDOR }
     private enum SystemProfile { PCSYSTEMTYPE, MANUFACTURER, MODEL }
     private enum WindowsEdition { CAPTION }
     private enum Adapter { INDEX, INTERFACEINDEX, PNPDEVICEID, NETCONNECTIONID }
@@ -144,7 +144,10 @@ public final class WindowsHardwareSource implements HardwareSource {
                     snapshot.computerVendor = text(profile.getValue(SystemProfile.MANUFACTURER, 0));
                 }
             }
-            snapshot.computerModel = HardwareNormalization.computerModel(snapshot.computerVendor, snapshot.computerModel,
+            if (snapshot.computerVendor == null && singleProduct) {
+                snapshot.computerVendor = text(products.getValue(Product.VENDOR, 0));
+            }
+            snapshot.computerModel = HardwareNormalization.computerModel(snapshot.computerModel,
                     singleProfile ? profile.getValue(SystemProfile.MODEL, 0) : null,
                     singleProduct ? products.getValue(Product.NAME, 0) : null,
                     singleProduct ? products.getValue(Product.VERSION, 0) : null);

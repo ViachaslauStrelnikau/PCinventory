@@ -124,7 +124,7 @@ final class HardwarePanel extends JPanel {
             }
             memoryBody = cards;
         }
-        String slotCount = probe.slotsTotal > 0 ? " · разъёмов: " + probe.slotsTotal : "";
+        String slotCount = probe.slotsTotal > 0 ? " · мест по данным прошивки: " + probe.slotsTotal : "";
         long moduleCount = probe.modules.stream().filter(module -> module.occupied).count();
         String memoryCounts = probe.slotsFree == null ? "Модулей: " + moduleCount + slotCount
                 : "Занято " + probe.slotsUsed + " из " + probe.slotsTotal;
