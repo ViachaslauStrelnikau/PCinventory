@@ -33,6 +33,7 @@ public final class WindowsHardwareSource implements HardwareSource {
     private enum MemoryArray { USE, MEMORYDEVICES }
     private enum Memory { DEVICELOCATOR, BANKLABEL, CAPACITY, MANUFACTURER, SPEED, MEMORYTYPE, PARTNUMBER, FORMFACTOR }
     private enum Video { NAME, ADAPTERCOMPATIBILITY }
+    private enum MonitorConnection { INSTANCENAME, VIDEOOUTPUTTECHNOLOGY }
     private enum DiskDrive { INDEX, MODEL, SIZE, INTERFACETYPE, MEDIATYPE, PNPDEVICEID, SERIALNUMBER }
     private enum PhysicalDisk { SERIALNUMBER, MEDIATYPE, BUSTYPE, SIZE }
     private enum StorageDisk { NUMBER, BUSTYPE }
@@ -55,6 +56,7 @@ public final class WindowsHardwareSource implements HardwareSource {
 
     private static final class Scan {
         private final HardwareSnapshot snapshot = new HardwareSnapshot();
+        private final Set<String> builtInDisplays = new LinkedHashSet<>();
         private String firmwareUuid;
 
         HardwareSnapshot read() {
@@ -65,7 +67,7 @@ public final class WindowsHardwareSource implements HardwareSource {
             snapshot.hostname = text(System.getenv("COMPUTERNAME"));
             readOshi();
             readWmi();
-            snapshot.peripheralScan = WindowsPeripheralSource.read();
+            snapshot.peripheralScan = WindowsPeripheralSource.read(builtInDisplays);
             readIdentity();
             return snapshot;
         }
@@ -122,6 +124,7 @@ public final class WindowsHardwareSource implements HardwareSource {
                 snapshot.osCaption = count(editions) == 1 ? text(editions.getValue(WindowsEdition.CAPTION, 0)) : null;
                 readMemory();
                 readGraphics();
+                readBuiltInDisplays();
                 readDisks();
                 readNetwork();
             } finally {
@@ -142,6 +145,16 @@ public final class WindowsHardwareSource implements HardwareSource {
             }
             if (snapshot.computerModel == null) {
                 snapshot.computerModel = text(profile.getValue(SystemProfile.MODEL, 0));
+            }
+        }
+
+        private void readBuiltInDisplays() {
+            WmiResult<MonitorConnection> connections = query("ROOT\\WMI", "WmiMonitorConnectionParams", MonitorConnection.class);
+            for (int row = 0; row < count(connections); row++) {
+                Object technology = connections.getValue(MonitorConnection.VIDEOOUTPUTTECHNOLOGY, row);
+                String instance = WindowsPeripheralSource.builtInDisplayId(
+                        text(connections.getValue(MonitorConnection.INSTANCENAME, row)), technology);
+                if (instance != null) builtInDisplays.add(instance);
             }
         }
 

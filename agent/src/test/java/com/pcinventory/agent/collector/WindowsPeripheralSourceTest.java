@@ -31,6 +31,23 @@ class WindowsPeripheralSourceTest {
     }
 
     @Test
+    void identifiesEmbeddedDisplaysByTheirFullWindowsInstance() {
+        String instance = "Display\\SDC1234\\4&AB12&0&UID256_0";
+        String deviceId = "DISPLAY\\SDC1234\\4&AB12&0&UID256";
+        assertEquals(deviceId, WindowsPeripheralSource.builtInDisplayId(instance, 6));
+        assertEquals(deviceId, WindowsPeripheralSource.builtInDisplayId(instance, 11));
+        assertEquals(deviceId, WindowsPeripheralSource.builtInDisplayId(instance, 13));
+        assertEquals(deviceId, WindowsPeripheralSource.builtInDisplayId(instance, 0x80000000L));
+        assertEquals(deviceId, WindowsPeripheralSource.builtInDisplayId(instance, Integer.MIN_VALUE));
+        assertNull(WindowsPeripheralSource.builtInDisplayId(instance, 5));
+        assertNull(WindowsPeripheralSource.builtInDisplayId(instance, 10));
+        assertNull(WindowsPeripheralSource.builtInDisplayId(instance, -1));
+        assertNull(WindowsPeripheralSource.builtInDisplayId(instance, null));
+        assertNull(WindowsPeripheralSource.builtInDisplayId(null, 6));
+        assertNull(WindowsPeripheralSource.builtInDisplayId("USB\\SDC1234\\001_0", 6));
+    }
+
+    @Test
     void readsPhysicalSizeAndAdvertisedPreferredModeFromEdid() {
         byte[] edid = new byte[128];
         Arrays.fill(edid, 1, 7, (byte) 0xff);

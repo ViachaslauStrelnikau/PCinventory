@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import static com.pcinventory.agent.collector.HardwareNormalization.text;
@@ -34,7 +35,7 @@ final class WindowsPeripheralSource {
     private WindowsPeripheralSource() {
     }
 
-    static PeripheralScan read() {
+    static PeripheralScan read(Set<String> builtInDisplays) {
         List<Candidate> found = new ArrayList<>();
         boolean complete = false;
         try {
@@ -50,7 +51,7 @@ final class WindowsPeripheralSource {
                         break;
                     }
                     try {
-                        Candidate candidate = candidate(node.DevInst);
+                        Candidate candidate = candidate(node.DevInst, builtInDisplays);
                         if (candidate != null) found.add(candidate);
                     } catch (RuntimeException exception) {
                         // A device may disappear while Windows is enumerating it.
@@ -66,10 +67,10 @@ final class WindowsPeripheralSource {
         return summarize(found, complete);
     }
 
-    private static Candidate candidate(int node) {
+    private static Candidate candidate(int node, Set<String> builtInDisplays) {
         String id = CM_Get_Device_ID(node).toUpperCase(Locale.ROOT);
         if (isMonitorInstance(id)) {
-            return monitor(id, node);
+            return builtInDisplays.contains(id) ? null : monitor(id, node);
         }
         if (!id.startsWith("USB\\") && !id.startsWith("HID\\") && !isPrinterInstance(id)) return null;
         String service = property(node, CM_DRP_SERVICE);
@@ -117,6 +118,22 @@ final class WindowsPeripheralSource {
 
     private static boolean isMonitorInstance(String id) {
         return id.startsWith("DISPLAY\\") && !id.startsWith("DISPLAY\\DEFAULT_MONITOR\\");
+    }
+
+    static String builtInDisplayId(String instanceName, Object technology) {
+        if (instanceName == null || technology == null) return null;
+        long output;
+        try {
+            output = Long.parseLong(technology.toString());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+        // D3DKMDT_VOT_INTERNAL may arrive as a signed Java int from WMI.
+        if (output != 6 && output != 11 && output != 13 && output != 0x80000000L && output != Integer.MIN_VALUE) {
+            return null;
+        }
+        String id = instanceName.toUpperCase(Locale.ROOT).replaceFirst("_[0-9]+$", "");
+        return isMonitorInstance(id) ? id : null;
     }
 
     private static boolean isPrinterInstance(String id) {
