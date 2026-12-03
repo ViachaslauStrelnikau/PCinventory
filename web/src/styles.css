@@ -303,7 +303,8 @@ tbody tr:hover { background: #f8faff; }
   padding: .64rem .8rem; gap: .16rem .4rem; white-space: normal; font-weight: 400;
 }
 .inbox-item.selected { background: #eaf1ff; box-shadow: inset 3px 0 #2059c4; }
-.inbox-item strong, .subtle-id { overflow-wrap: anywhere; }
+.report-host, .subtle-id { overflow-wrap: anywhere; }
+.report-host { display: flex; align-items: center; gap: .4rem; }
 .inbox-item small, .subtle-id { color: var(--muted); }
 .report-detail .subtle-id { margin-bottom: .65rem; font-size: .86rem; }
 .comparison-table { margin-bottom: .7rem; table-layout: fixed; }

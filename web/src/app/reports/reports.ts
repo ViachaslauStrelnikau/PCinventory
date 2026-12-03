@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { ComputerDocument, InventoryReport } from '../core/contracts/inventory-types';
+import { DeviceTypeIcon } from '../core/device-type-icon';
 import { InventoryData, editorEntry, effective, isStale, messageFor, optionalFields, optionalKeys,
   type Entry, type OptionalField, type PeripheralReviewSnapshot } from '../core/inventory-data';
 import { ADD_PERIPHERAL, EXCLUDE_PERIPHERAL, missingPeripherals, peripheralReviewError, peripheralReviewNumber,
@@ -10,14 +11,17 @@ import { ADD_PERIPHERAL, EXCLUDE_PERIPHERAL, missingPeripherals, peripheralRevie
 import { monitorText } from '../core/contracts/peripheral';
 import { RecordEditor } from '../core/record-editor';
 import { entryRows, RecordDetails } from '../core/record-details';
-import { dateText, missing } from '../registry/registry-state';
+import { dateText, deviceTypeText, missing } from '../registry/registry-state';
 import { PeripheralIcon } from '../peripherals/peripheral-icon';
 import { InventoryNumberConflict } from '../core/inventory-number-store';
 import { InventoryNumberWarning } from '../core/inventory-number-warning';
 
 const labels = { PENDING: 'Ожидает проверки', ACCEPTED: 'Принят', REJECTED: 'Отклонён' } as const;
 
-@Component({ imports: [FormsModule, RouterLink, NgTemplateOutlet, RecordEditor, RecordDetails, PeripheralIcon, InventoryNumberWarning], templateUrl: './reports.html' })
+@Component({
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, RecordEditor, RecordDetails, DeviceTypeIcon, PeripheralIcon, InventoryNumberWarning],
+  templateUrl: './reports.html',
+})
 export class Reports {
   readonly data = inject(InventoryData);
   readonly text = signal('');
@@ -63,6 +67,7 @@ export class Reports {
     return scan && snapshot ? peripheralReviewError(scan, snapshot.cards, this.peripheralChoices()) : '';
   });
   readonly dateText = dateText;
+  readonly deviceTypeText = deviceTypeText;
   readonly missing = missing;
   readonly labels = labels;
   readonly effective = effective;

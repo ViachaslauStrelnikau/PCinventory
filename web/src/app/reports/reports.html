@@ -22,11 +22,15 @@
     @if (data.reportsLoading()) { <p class="empty is-spinning" role="status">Загрузка отчётов…</p> }
     @else {
       @for (item of reports(); track item.reportId) {
+        @let entry = effective(item);
         <button type="button" class="inbox-item" [class.selected]="selectedId() === item.reportId" [attr.aria-pressed]="selectedId() === item.reportId"
           (click)="select(item)" [disabled]="busy()">
-          <strong>{{ effective(item).hardware.hostname }}</strong>
+          <strong class="report-host">
+            <span [appDeviceTypeIcon]="entry.hardware.deviceType" [title]="deviceTypeText(entry.hardware)"></span>
+            {{ entry.hardware.hostname }}
+          </strong>
           <span class="badge" [class.good]="item.status === 'ACCEPTED'" [class.pending]="item.status === 'PENDING'">{{ labels[item.status] }}</span>
-          <small>{{ effective(item).assignment.building }} · Каб. {{ effective(item).assignment.room }}</small>
+          <small>{{ entry.assignment.building }} · Каб. {{ entry.assignment.room }}</small>
           <small>{{ dateText(item.submittedAt) }}</small>
         </button>
       } @empty { @if (!data.reportsError()) { <p class="empty">В этой вкладке нет отчётов по выбранным условиям.</p> } }
@@ -41,7 +45,10 @@
         <section class="panel section">
           <div class="inline-heading">
             <div>
-              <h2>{{ next.hardware.hostname }}</h2>
+              <h2 class="report-host">
+                <span [appDeviceTypeIcon]="next.hardware.deviceType" [title]="deviceTypeText(next.hardware)"></span>
+                {{ next.hardware.hostname }}
+              </h2>
               <p class="muted">{{ dateText(item.submittedAt) }} · {{ labels[item.status] }}</p>
             </div>
             @if (item.status === 'PENDING' && !draft()) {
