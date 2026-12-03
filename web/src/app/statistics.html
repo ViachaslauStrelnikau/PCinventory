@@ -9,7 +9,7 @@
     <button type="button" [attr.aria-pressed]="!useSelection()" (click)="useSelection.set(false)">Все активные ПК</button>
     <button type="button" [attr.aria-pressed]="useSelection()" (click)="useSelection.set(true)">Текущая выборка реестра</button>
   </div>
-  @if (useSelection()) { <a class="subtle-link" routerLink="/computers">Изменить выборку</a> }
+  @if (useSelection()) { <a class="button" routerLink="/computers">Изменить выборку</a> }
 </section>
 @if (error() || data.cardsError()) { <p class="notice error" role="alert">{{ error() || data.cardsError() }}</p> }
 @if (data.cardsLoading()) { <p class="panel empty is-spinning" role="status">Загрузка статистики…</p> }

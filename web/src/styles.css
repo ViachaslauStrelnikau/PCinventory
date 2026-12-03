@@ -131,7 +131,7 @@ fieldset { padding: 0; margin: 0; min-width: 0; border: 0; }
 .login-card h1 { margin-top: 1.6rem; }
 .login-card p { margin-top: .55rem; }
 .login-download { margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--line); text-align: center; }
-.login-download a { text-decoration: underline; text-underline-offset: .16em; }
+.login-download .button { white-space: normal; }
 .form-stack { display: grid; gap: .85rem; margin-top: 1.4rem; }
 .form-stack > label, .form-grid > label { display: block; min-width: 0; font-weight: 600; }
 .form-stack input, .form-grid input, .form-grid select, .form-grid textarea { width: 100%; margin-top: .3rem; }
@@ -255,13 +255,13 @@ thead th { background: var(--soft); font-weight: 600; color: #43546b; }
 tbody tr:hover { background: #f8faff; }
 .table-sort { padding: 0; background: none; border: 0; color: inherit; }
 .record-link { font-weight: 650; text-decoration: none; }
-.record-link:hover { text-decoration: underline; }
+a.record-link:not(.tree-button):hover { text-decoration: underline; }
 .table-footer select { min-height: 2rem; margin-left: .25rem; }
 .empty { padding: 2rem 1rem; text-align: center; color: var(--muted); }
 .badge { display: inline-block; font-size: .8rem; border-radius: .55rem; padding: .12rem .45rem; background: #eef1f6; color: #4a5970; white-space: nowrap; }
 .badge.good { color: #226445; background: #e6f4eb; }
 .badge.pending { color: #725014; background: #fff2d5; }
-.back-link { display: inline-block; margin-bottom: .85rem; }
+.back-link { margin-bottom: .85rem; }
 .section, .editor { padding: 1.05rem; margin-bottom: .85rem; }
 .section > h2, .section > .inline-heading, .editor h2 { margin-bottom: .7rem; }
 .record-details { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.4rem; }
@@ -270,10 +270,11 @@ tbody tr:hover { background: #f8faff; }
 .record-details dd { margin: .15rem 0 0; font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
 .connected-peripherals { padding: 0; margin: .65rem 0 0; list-style: none; }
 .connected-peripherals li { display: flex; gap: .65rem; align-items: baseline; flex-wrap: wrap; padding-block: .35rem; }
-.peripheral-list-button { border: 0; padding: 0; white-space: normal; text-align: start; }
-.peripheral-list-button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
+.peripheral-list-button { white-space: normal; text-align: start; }
+.peripheral-list-button[aria-pressed="true"] { background: #eaf1ff; color: #1a4c9c; }
 .peripheral-editor { margin-bottom: 1rem; }
 .peripheral-search > input { width: min(100%, 32rem); }
+.peripheral-not-found .button { margin-top: .55rem; }
 .peripheral-label { display: inline-flex; align-items: center; gap: .4rem; }
 .tree-icon-peripheral { background: #e0f2f0; color: #166459; }
 .tree-icon-peripheral::before { inset: 4px 3px; border-radius: 2px; border-top-width: 3px; }

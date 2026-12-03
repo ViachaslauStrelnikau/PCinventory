@@ -43,7 +43,9 @@
           <div class="wide actions"><span class="danger-text">{{ data.cardsError() || data.locationsError() }}</span>
             <button type="button" (click)="data.refreshCards()">Повторить загрузку</button></div>
         } @else if (!data.cardsLoading() && !locationOptions('building', draft).length) {
-          <a class="wide" routerLink="/directories">Добавить расположение в справочник</a>
+          <div class="wide actions">
+            <a class="button" routerLink="/directories">Добавить расположение в справочник</a>
+          </div>
         }
       </div>
       <app-inventory-number-warning [conflict]="numberConflict()" />

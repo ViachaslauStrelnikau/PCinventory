@@ -36,12 +36,12 @@ import { meetsPasswordPolicy, passwordHint, passwordMaxLength } from './core/pas
       @if (!registering()) {
         <div class="login-download">
           @if (agentRelease(); as release) {
-            <a [href]="release.url">Скачать агент для Windows <span class="muted">({{ release.version }})</span></a>
+            <a class="button" [href]="release.url">Скачать агент для Windows ({{ release.version }})</a>
           } @else {
             @if (loadingAgentRelease()) {
               <span class="muted is-spinning" role="status" aria-label="Проверка версии агента"></span>
             }
-            <a [href]="agentReleasesUrl">Сборки агента для Windows</a>
+            <a class="button" [href]="agentReleasesUrl">Сборки агента для Windows</a>
           }
         </div>
       }

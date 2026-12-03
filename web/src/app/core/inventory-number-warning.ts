@@ -13,11 +13,13 @@ import type { InventoryNumberConflict } from './inventory-number-store';
           @if (owner.location || owner.retired) {
             <p>{{ owner.location }}{{ owner.retired ? (owner.location ? ' · В архиве' : 'В архиве') : '' }}</p>
           }
-          @if (owner.kind === 'computers') {
-            <a [routerLink]="['/computers', owner.id]">Открыть карточку владельца номера</a>
-          } @else {
-            <a routerLink="/peripherals" [queryParams]="{device: owner.id}">Открыть карточку владельца номера</a>
-          }
+          <div class="actions">
+            @if (owner.kind === 'computers') {
+              <a class="button" [routerLink]="['/computers', owner.id]">Открыть карточку владельца номера</a>
+            } @else {
+              <a class="button" routerLink="/peripherals" [queryParams]="{device: owner.id}">Открыть карточку владельца номера</a>
+            }
+          </div>
         }
         <ng-content />
       </div>

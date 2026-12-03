@@ -16,7 +16,7 @@ import { PeripheralIcon } from './peripheral-icon';
       @else {
         <ul class="connected-peripherals">
           @for (item of items(); track item.id) {
-            <li><button type="button" class="record-link peripheral-list-button" [attr.aria-pressed]="selection()[0]?.id === item.id"
+            <li><button type="button" class="peripheral-list-button" [attr.aria-pressed]="selection()[0]?.id === item.id"
               (click)="selection.set([item])"><span class="peripheral-label"><span [appPeripheralIcon]="item.type"></span>{{ item.name }}</span></button>
               <span class="muted">{{ item.type }}{{ item.model ? ' · ' + item.model : '' }}</span>
               @if (monitorText(item.monitor); as specs) { <span class="muted">{{ specs }}</span> }

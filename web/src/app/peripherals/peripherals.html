@@ -15,7 +15,10 @@
     (saved)="saved($event)" (deleted)="deleted($event)" (closed)="closeCard()" />
 } @empty {
   @if (selectedId() && !loading() && !error()) {
-    <p class="panel empty">Устройство не найдено. <a routerLink="/peripherals">К списку устройств</a></p>
+    <div class="panel empty peripheral-not-found">
+      <p>Устройство не найдено.</p>
+      <a class="button" routerLink="/peripherals">К списку устройств</a>
+    </div>
   }
 }
 <section class="panel table-panel" aria-label="Список периферийных устройств">
