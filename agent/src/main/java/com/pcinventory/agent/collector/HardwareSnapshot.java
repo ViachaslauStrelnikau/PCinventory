@@ -57,7 +57,7 @@ public final class HardwareSnapshot {
                 "CPU available: " + (cpuModel != null), "CPU cores/threads: " + physicalCores + "/" + logicalThreads,
                 "Baseboard available: " + (boardModel != null),
                 "OSHI visible RAM bytes: " + visibleMemory, "WMI installed RAM bytes: " + installedMemory,
-                "WMI memory places: " + slotsTotal, "RAM slots used: " + slotsUsed,
+                "RAM slots total: " + slotsTotal, "RAM slots used: " + slotsUsed,
                 "RAM slots free: " + slotsFree, "RAM topology: " + ramSlotTopology, "RAM type: " + ramType,
                 "WMI modules with Speed: " + modulesWithSpeed,
                 "WMI graphics controllers: " + gpus.size(), "WMI disk candidates: " + disks.size(),

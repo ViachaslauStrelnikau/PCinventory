@@ -25,7 +25,7 @@ import java.util.stream.Stream;
 
 final class HardwarePanel extends JPanel {
     private static final String[] LABELS = {
-            "Имя компьютера", "Операционная система", "Процессор", "Материнская плата",
+            "Имя компьютера", "Модель компьютера", "Операционная система", "Процессор", "Материнская плата",
             "Видеокарты", "Оперативная память", "Сетевая конфигурация"
     };
     private static final Color PANEL = new Color(244, 244, 244);
@@ -43,7 +43,7 @@ final class HardwarePanel extends JPanel {
         super(new BorderLayout());
         JPanel details = new JPanel(new GridBagLayout());
         for (int index = 0; index < LABELS.length; index++) {
-            JTextComponent field = index == 4 ? graphics : new JTextField(26);
+            JTextComponent field = index == 5 ? graphics : new JTextField(26);
             field.setEditable(false);
             field.setBackground(new Color(234, 234, 234));
             values[index] = field;
@@ -94,9 +94,14 @@ final class HardwarePanel extends JPanel {
         }
         String motherboard = Stream.of(probe.boardVendor, probe.boardModel).filter(Objects::nonNull)
                 .collect(Collectors.joining(" "));
+        String computerModel = probe.computerModel;
+        if (computerModel != null && probe.computerVendor != null
+                && !computerModel.regionMatches(true, 0, probe.computerVendor + " ", 0, probe.computerVendor.length() + 1)) {
+            computerModel = probe.computerVendor + " " + computerModel;
+        }
         String gpuModels = probe.gpus.stream().map(gpu -> gpu.name == null ? "Модель неизвестна" : gpu.name)
                 .collect(Collectors.joining("\n"));
-        setValues(probe.hostname, os, cpu, motherboard.isEmpty() ? null : motherboard,
+        setValues(probe.hostname, computerModel, os, cpu, motherboard.isEmpty() ? null : motherboard,
                 gpuModels.isEmpty() ? null : gpuModels, memorySummary, network);
         graphics.setRows(Math.max(1, probe.gpus.size()));
         runtime.setText("Java " + probe.runtime.javaVersion + " · JVM " + probe.runtime.jvmArchitecture);
@@ -119,7 +124,7 @@ final class HardwarePanel extends JPanel {
             }
             memoryBody = cards;
         }
-        String slotCount = probe.slotsTotal > 0 ? " · мест по данным WMI: " + probe.slotsTotal : "";
+        String slotCount = probe.slotsTotal > 0 ? " · разъёмов: " + probe.slotsTotal : "";
         long moduleCount = probe.modules.stream().filter(module -> module.occupied).count();
         String memoryCounts = probe.slotsFree == null ? "Модулей: " + moduleCount + slotCount
                 : "Занято " + probe.slotsUsed + " из " + probe.slotsTotal;
@@ -142,7 +147,7 @@ final class HardwarePanel extends JPanel {
     }
 
     void showPreview() {
-        setValues("OFFICE-PC-012", "Windows 10 Pro x64", "Intel Core i5-10400 (6 ядер / 12 потоков)",
+        setValues("OFFICE-PC-012", "Dell OptiPlex 3080", "Windows 10 Pro x64", "Intel Core i5-10400 (6 ядер / 12 потоков)",
                 "ASUS PRIME B460M-A", "NVIDIA GeForce GTX 1650 — 4 GiB", "16 GiB DDR4",
                 "Статический IP: 192.0.2.105");
         JPanel slots = new JPanel(new GridLayout(1, 4, 5, 0));

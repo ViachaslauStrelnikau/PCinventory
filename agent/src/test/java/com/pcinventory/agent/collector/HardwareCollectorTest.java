@@ -40,6 +40,34 @@ class HardwareCollectorTest {
     }
 
     @Test
+    void recognizesLenovoZ5070FromSystemProductWithoutTreatingBoardPlaceholderAsModel() {
+        assertNull(HardwareNormalization.model("INVALID"));
+        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("LENOVO", "invalid", "20354", null, null));
+        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("LENOVO", null, null, "80E7", null));
+        assertEquals("Lenovo Z50-70", HardwareNormalization.computerModel("LENOVO", null, null, null, "Lenovo Z50-70"));
+        assertEquals("Latitude 5420", HardwareNormalization.computerModel("Dell", null, "System Product Name", "Latitude 5420", "1.0"));
+        assertEquals("20354", HardwareNormalization.computerModel("Other", "20354", null, null, null));
+    }
+
+    @Test
+    void usesLenovoSocketCountWithoutReportingPhantomEmptyPositions() {
+        HardwareSnapshot result = snapshot(4);
+        result.computerVendor = "LENOVO";
+        result.computerModel = "Lenovo Z50-70";
+        result.deviceId = "smbios-" + UUID;
+        HardwareNormalization.memory(result, firmware(1, false, 0x18, "A3", "A4"), true);
+
+        assertEquals(EIGHT_GIB, result.installedMemory);
+        assertEquals(2, result.slotsTotal);
+        assertEquals(Integer.valueOf(1), result.slotsUsed);
+        assertEquals(Integer.valueOf(1), result.slotsFree);
+        assertEquals("PARTIAL", result.ramSlotTopology);
+        assertEquals(1, result.modules.size());
+        assertEquals(Integer.valueOf(2), HardwareReport.from(result).ramSlotsTotal);
+        assertEquals(1, HardwareReport.from(result).ramSlots.size());
+    }
+
+    @Test
     void classifiesNetworkWithMissingInputsAndFiltersNonAddresses() throws Exception {
         assertEquals("DHCP", HardwareNormalization.networkMode(Collections.singletonList(true)));
         assertEquals("STATIC", HardwareNormalization.networkMode(Collections.singletonList(false)));
@@ -154,13 +182,16 @@ class HardwareCollectorTest {
         return result;
     }
 
-    private static List<SmbiosMemory> firmware(int minorVersion, boolean soldered, int memoryType) {
-        ByteBuffer bytes = ByteBuffer.allocate(256).order(ByteOrder.LITTLE_ENDIAN);
+    private static List<SmbiosMemory> firmware(int minorVersion, boolean soldered, int memoryType, String... extraEmptySlots) {
+        ByteBuffer bytes = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
         bytes.put(1, (byte) 3).put(2, (byte) minorVersion).position(8);
         writeArray(bytes, 1, 3);
         writeArray(bytes, 2, 4);
         writeMemory(bytes, 1, 8192, "A1", soldered ? 16 : 9, memoryType);
         writeMemory(bytes, 1, 0, "A2", 9, 0);
+        for (String slot : extraEmptySlots) {
+            writeMemory(bytes, 1, 0, slot, 9, 0);
+        }
         writeMemory(bytes, 2, 8192, "GPU", 9, memoryType);
         bytes.put(new byte[] {127, 4, 0, 0, 0, 0});
         bytes.putInt(4, bytes.position() - 8);

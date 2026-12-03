@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 final class HardwareNormalization {
+    static final String LENOVO_Z50_70 = "Lenovo Z50-70";
+
     private HardwareNormalization() {
     }
 
@@ -20,6 +22,29 @@ final class HardwareNormalization {
             return null;
         }
         return text;
+    }
+
+    static String model(Object value) {
+        String model = text(value);
+        return "Invalid".equalsIgnoreCase(model) || "System Product Name".equalsIgnoreCase(model)
+                || "System Version".equalsIgnoreCase(model) || "Base Board Product Name".equalsIgnoreCase(model) ? null : model;
+    }
+
+    static String computerModel(String vendor, String current, Object systemModel, Object productName, Object productVersion) {
+        String system = model(systemModel);
+        String product = model(productName);
+        String version = model(productVersion);
+        // Lenovo Support identifies the Z50-70 by machine types 20354 and 80E7.
+        if ("Lenovo".equalsIgnoreCase(vendor)) {
+            for (String candidate : new String[] {current, system, product, version}) {
+                if (LENOVO_Z50_70.equalsIgnoreCase(candidate) || "Z50-70".equalsIgnoreCase(candidate)
+                        || "20354".equals(candidate) || "80E7".equalsIgnoreCase(candidate)) {
+                    return LENOVO_Z50_70;
+                }
+            }
+        }
+        String existing = model(current);
+        return existing != null ? existing : system != null ? system : product;
     }
 
     static String cpuModel(String raw) {
@@ -47,6 +72,13 @@ final class HardwareNormalization {
     }
 
     static void memory(HardwareSnapshot snapshot, List<SmbiosMemory> firmware, boolean arraysKnown) {
+        boolean slotsFromModel = "Lenovo".equalsIgnoreCase(snapshot.computerVendor)
+                && LENOVO_Z50_70.equals(snapshot.computerModel);
+        if (slotsFromModel) {
+            // Lenovo PSREF specifies two physical SO-DIMM sockets for this model.
+            snapshot.slotsTotal = 2;
+        }
+        boolean totalKnown = slotsFromModel || arraysKnown;
         int occupied = snapshot.modules.size();
         long total = 0;
         boolean capacitiesKnown = occupied > 0;
@@ -73,15 +105,15 @@ final class HardwareNormalization {
         }
 
         long firmwareOccupied = firmware.stream().filter(entry -> !entry.empty).count();
-        boolean conflict = (arraysKnown && snapshot.slotsTotal < occupied)
+        boolean conflict = (totalKnown && snapshot.slotsTotal < occupied)
                 || (!firmware.isEmpty() && firmwareOccupied != occupied)
-                || (arraysKnown && firmware.size() > snapshot.slotsTotal)
+                || (!slotsFromModel && arraysKnown && firmware.size() > snapshot.slotsTotal)
                 || (capacitiesKnown && total < snapshot.visibleMemory);
         if (conflict) {
             snapshot.memorySourceConflict = true;
             snapshot.warnings.add("Источники расходятся по объёму или слотам ОЗУ");
         }
-        if (!arraysKnown || snapshot.slotsTotal < occupied) {
+        if (!totalKnown || snapshot.slotsTotal < occupied) {
             snapshot.slotsTotal = 0;
         }
         if (capacitiesKnown && !conflict) {

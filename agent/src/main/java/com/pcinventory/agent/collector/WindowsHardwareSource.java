@@ -37,7 +37,7 @@ public final class WindowsHardwareSource implements HardwareSource {
     private enum DiskDrive { INDEX, MODEL, SIZE, INTERFACETYPE, MEDIATYPE, PNPDEVICEID, SERIALNUMBER }
     private enum PhysicalDisk { SERIALNUMBER, MEDIATYPE, BUSTYPE, SIZE }
     private enum StorageDisk { NUMBER, BUSTYPE }
-    private enum Product { UUID }
+    private enum Product { UUID, NAME, VERSION }
     private enum SystemProfile { PCSYSTEMTYPE, MANUFACTURER, MODEL }
     private enum WindowsEdition { CAPTION }
     private enum Adapter { INDEX, INTERFACEINDEX, PNPDEVICEID, NETCONNECTIONID }
@@ -97,10 +97,10 @@ public final class WindowsHardwareSource implements HardwareSource {
             attempt("OSHI/плата", () -> {
                 ComputerSystem computer = system.getHardware().getComputerSystem();
                 snapshot.computerVendor = text(computer.getManufacturer());
-                snapshot.computerModel = text(computer.getModel());
+                snapshot.computerModel = HardwareNormalization.model(computer.getModel());
                 Baseboard board = computer.getBaseboard();
                 snapshot.boardVendor = text(board.getManufacturer());
-                snapshot.boardModel = text(board.getModel());
+                snapshot.boardModel = HardwareNormalization.model(board.getModel());
                 snapshot.boardSerial = text(board.getSerialNumber());
                 return null;
             }, null);
@@ -119,7 +119,7 @@ public final class WindowsHardwareSource implements HardwareSource {
             try {
                 WmiResult<Product> products = query("Win32_ComputerSystemProduct", Product.class);
                 firmwareUuid = count(products) == 1 ? text(products.getValue(Product.UUID, 0)) : null;
-                readSystemProfile();
+                readSystemProfile(products);
                 WmiResult<WindowsEdition> editions = query("Win32_OperatingSystem", WindowsEdition.class);
                 snapshot.osCaption = count(editions) == 1 ? text(editions.getValue(WindowsEdition.CAPTION, 0)) : null;
                 readMemory();
@@ -134,18 +134,20 @@ public final class WindowsHardwareSource implements HardwareSource {
             }
         }
 
-        private void readSystemProfile() {
+        private void readSystemProfile(WmiResult<Product> products) {
             WmiResult<SystemProfile> profile = query("Win32_ComputerSystem", SystemProfile.class);
-            if (count(profile) != 1) {
-                return;
+            boolean singleProfile = count(profile) == 1;
+            boolean singleProduct = count(products) == 1;
+            if (singleProfile) {
+                snapshot.deviceType = deviceType(positive(profile.getValue(SystemProfile.PCSYSTEMTYPE, 0)));
+                if (snapshot.computerVendor == null) {
+                    snapshot.computerVendor = text(profile.getValue(SystemProfile.MANUFACTURER, 0));
+                }
             }
-            snapshot.deviceType = deviceType(positive(profile.getValue(SystemProfile.PCSYSTEMTYPE, 0)));
-            if (snapshot.computerVendor == null) {
-                snapshot.computerVendor = text(profile.getValue(SystemProfile.MANUFACTURER, 0));
-            }
-            if (snapshot.computerModel == null) {
-                snapshot.computerModel = text(profile.getValue(SystemProfile.MODEL, 0));
-            }
+            snapshot.computerModel = HardwareNormalization.computerModel(snapshot.computerVendor, snapshot.computerModel,
+                    singleProfile ? profile.getValue(SystemProfile.MODEL, 0) : null,
+                    singleProduct ? products.getValue(Product.NAME, 0) : null,
+                    singleProduct ? products.getValue(Product.VERSION, 0) : null);
         }
 
         private void readBuiltInDisplays() {

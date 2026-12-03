@@ -44,6 +44,12 @@ Java 8u221 x86 сообщает `Windows 10` в `os.name` на этой стан
 
 Чтение интерфейса по системному номеру диска проверено на Windows со встроенной Java 8 x86. Подтверждены оба локальных NVMe-диска. Замена метки IDE на подтверждённый SATA и отсутствие метки при неизвестной шине проверены на синтетических входных данных.
 
+### Модель Lenovo Z50-70 и разъёмы ОЗУ
+
+Для Lenovo Z50-70 агент распознаёт название модели и идентификаторы `20354` и `80E7`. Число физических разъёмов берётся из спецификации Lenovo. На синтетических данных проверены один модуль, четыре позиции от прошивки, итоговые два разъёма и частичная схема без неподтверждённых пустых позиций. Проверка исправления на физическом Z50-70 ещё предстоит. [Спецификация Lenovo](https://psref.lenovo.com/syspool/Sys/PDF/Lenovo_Laptops/Lenovo_Z50/Lenovo_Z50_Spec.PDF) · [Модель 20354](https://pcsupport.lenovo.com/gb/en/products/laptops-and-netbooks/lenovo-z-series-laptops/lenovo-z50-70/20354) · [Модель 80E7](https://pcsupport.lenovo.com/us/en/products/laptops-and-netbooks/lenovo-z-series-laptops/lenovo-z50-70/80e7)
+
+Собран испытательный EXE без облачной конфигурации. Проверены контрольная сумма и запуск `--probe` под комплектной Java 8 x86 на Windows 11. Maven завершился с 91 успешным тестом и одним пропущенным тестом внешнего эмулятора.
+
 ### Периферия в Windows-агенте
 
 Агент перечисляет присутствующие узлы Plug and Play через SetupAPI. Автоматический сбор охватывает локальные принтеры, USB-сканеры, МФУ с общим USB-узлом и USB-ИБП с HID-профилем UPS. Сетевые и виртуальные очереди печати исключаются. Для сопоставления отправляется SHA-256 идентификатора экземпляра Windows. Идентификатор может измениться при подключении в другой USB-порт, если драйвер привязывает его к порту. [SetupAPI](https://learn.microsoft.com/en-us/windows/desktop/api/setupapi/nf-setupapi-setupdigetclassdevsw) · [Идентификаторы принтеров](https://learn.microsoft.com/en-us/windows-hardware/drivers/print/plug-and-play-ids-for-printer-inf-files) · [Идентификаторы экземпляров](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/instance-ids) · [USB HID Power Devices](https://www.usb.org/sites/default/files/pdcv10_0.pdf)
