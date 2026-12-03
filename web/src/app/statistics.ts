@@ -2,11 +2,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { InventoryData } from './core/inventory-data';
 import type { ComputerDocument } from './core/contracts/inventory-types';
-import { RegistryState, collator, freeSlotLabel, numberFormat, ssdLabel } from './registry/registry-state';
+import { RegistryState, collator, deviceTypeLabels, deviceTypeText, freeSlotLabel, numberFormat, ssdLabel } from './registry/registry-state';
 import { exportCards } from './registry/xlsx-export';
 
-type Group = { title: string; value: (card: ComputerDocument) => string | null; limit?: number };
+type Group = { title: string; value: (card: ComputerDocument) => string | null; limit?: number; unknownLabel?: string };
 const groups: Group[] = [
+  { title: 'Типы устройств', value: card => card.deviceType && card.deviceType !== 'UNKNOWN' ? deviceTypeText(card) : null,
+    unknownLabel: deviceTypeLabels.UNKNOWN },
   { title: 'Производители CPU', value: card => card.cpuManufacturer },
   { title: 'Модели CPU', value: card => card.cpuModel, limit: 8 },
   { title: 'Объём ОЗУ', value: card => card.ramTotalGiB === null ? null : numberFormat.format(card.ramTotalGiB) + ' GiB' },
@@ -31,7 +33,7 @@ function distribution(group: Group, cards: ComputerDocument[]) {
   return { title: group.title, rows: [
     ...labels.map(([label, count]) => ({ label, count, kind: 'known' })),
     ...(other ? [{ label: 'Другие', count: other, kind: 'other' }] : []),
-    ...(unknown ? [{ label: 'Неизвестно', count: unknown, kind: 'unknown' }] : []),
+    ...(unknown ? [{ label: group.unknownLabel ?? 'Неизвестно', count: unknown, kind: 'unknown' }] : []),
   ].map(row => ({ ...row, percent: row.count * 100 / cards.length })) };
 }
 
