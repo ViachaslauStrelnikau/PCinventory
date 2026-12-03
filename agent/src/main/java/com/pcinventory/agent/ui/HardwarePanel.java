@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 final class HardwarePanel extends JPanel {
+    private static final int MAX_FIRMWARE_CARDS = 64;
     private static final String[] LABELS = {
             "Имя компьютера", "Модель компьютера", "Операционная система", "Процессор", "Материнская плата",
             "Видеокарты", "Оперативная память", "Сетевая конфигурация"
@@ -108,8 +109,10 @@ final class HardwarePanel extends JPanel {
         runtime.setVisible(true);
 
         JComponent memoryBody = new JLabel("Сведения о модулях не получены");
-        if (!probe.modules.isEmpty()) {
-            JPanel cards = new JPanel(new GridLayout(0, Math.min(4, probe.modules.size()), 5, 5));
+        int knownPositions = probe.modules.size();
+        int visiblePositions = Math.max(knownPositions, Math.min(probe.slotsTotal, MAX_FIRMWARE_CARDS));
+        if (visiblePositions > 0) {
+            JPanel cards = new JPanel(new GridLayout(0, Math.min(4, visiblePositions), 5, 5));
             for (HardwareSnapshot.MemoryModule module : probe.modules) {
                 int speedMtps = module.configuredMtps > 0 ? module.configuredMtps : module.ratedMtps;
                 String speed = speedMtps > 0 ? speedMtps + " MT/s" : null;
@@ -122,7 +125,17 @@ final class HardwarePanel extends JPanel {
                         module.occupied, module.occupied ? capacity : "Свободен",
                         speed, module.manufacturer));
             }
+            for (int position = knownPositions; position < visiblePositions; position++) {
+                cards.add(memoryCard("По прошивке", false, "Не проверено", null, null));
+            }
             memoryBody = cards;
+            if (probe.slotsTotal > visiblePositions) {
+                JPanel summary = new JPanel(new BorderLayout(0, 4));
+                summary.add(cards, BorderLayout.CENTER);
+                summary.add(new JLabel("Ещё мест по данным прошивки: " + (probe.slotsTotal - visiblePositions)),
+                        BorderLayout.PAGE_END);
+                memoryBody = summary;
+            }
         }
         String slotCount = probe.slotsTotal > 0 ? " · мест по данным прошивки: " + probe.slotsTotal : "";
         long moduleCount = probe.modules.stream().filter(module -> module.occupied).count();
