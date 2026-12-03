@@ -73,6 +73,8 @@ Workflow **Deploy Firebase** вручную публикует статичес�
 
 [Создание и проверенное восстановление резервной копии Firestore на Spark](docs/FIRESTORE_BACKUP.md).
 
+[Очистка тестовых данных перед пилотом](docs/PILOT_DATA_CLEANUP.md).
+
 ## Локальная регистрация из окна агента
 
 В локальном проекте `demo-pcinventory` создайте временного пользователя в Auth Emulator. В Firestore Emulator добавьте `users/{uid}` с полями `role: "COLLECTOR"` и `enabled: true`, а также `settings/inventory` с логическим полем `acceptingReports: true`. Для проверки используйте разрешённый тестовый ПК или виртуальную машину.
